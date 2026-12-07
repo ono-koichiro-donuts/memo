@@ -1,0 +1,66 @@
+@startuml daily_summaries_collection
+hide empty members
+hide circle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam nodesep 70
+skinparam ranksep 70
+
+class "App_Summary_MonthlyAdditionalSummarizer" as MonthlySummarizer
+class "App_WorkTable_AdditionalMonthlySummarizer" as WorkTableSummarizer
+
+class "CollectionFactory" as Factory {
+  # $clientId
+  + __construct($clientId)
+  + createEmployeeCollection(array)
+  + createGroupEmployeeCollectionMap(array)
+}
+
+class "GroupCollectionFactory" as GroupFactory {
+  + createEmployeeCollection(array)
+}
+
+class "EmployeeCollection" as Collection {
+  # $dailySummaries
+  - $clientId
+  + __construct(array, $clientId)
+  + getMonthlyTotalWork()
+  + getMonthlyTotalWorkWithOutLegalHoliday()
+  + getMonthlyTotalWorkForLegalOver()
+  + getMonthlyTotalWorkForLegalOverWithOutLegalHoliday()
+}
+
+class "GroupEmployeeCollection" as GroupCollection {
+  + getMonthlyTotalWork()
+  + getMonthlyTotalWorkWithOutLegalHoliday()
+  + getMonthlyTotalWorkForLegalOver()
+  + getMonthlyTotalWorkForLegalOverWithOutLegalHoliday()
+}
+
+MonthlySummarizer --> Factory : createEmployeeCollection() のみ呼ぶ
+WorkTableSummarizer --> Factory : createGroupEmployeeCollectionMap() のみ呼ぶ
+WorkTableSummarizer ..> Collection : 「全ての打刻場所」の総計用に\nApp_WorkTable から受け取る
+
+Factory <|-right- GroupFactory
+Collection <|-right- GroupCollection
+
+Factory ..> Collection : createEmployeeCollection()\ncreateGroupEmployeeCollectionMap()
+GroupFactory ..> GroupCollection : createEmployeeCollection()\ncreateGroupEmployeeCollectionMap()（継承）
+
+note top of GroupFactory
+  渡すファクトリの選択
+  ・App_Summary_Monthly::create(): $groupId あり
+  ・App_WorkTable: スタッフ単位の行以外
+  どちらも、該当しなければ CollectionFactory を渡す
+end note
+
+note bottom of Collection
+  本流（daily_summaries）
+  基準 = real_work + deemed_*
+end note
+
+note bottom of GroupCollection
+  傍流（group_daily_summaries 等）
+  基準 = work（旧ロジック）
+end note
+@enduml

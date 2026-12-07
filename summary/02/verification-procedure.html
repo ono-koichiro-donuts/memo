@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>02 実動作検証手順</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Hiragino Sans", "Meiryo", sans-serif; font-size: 13px; color: #333; background: #f0f0f0; }
+
+    .doc-header {
+      background: #2e7fc9;
+      color: #fff;
+      padding: 12px 28px;
+      font-size: 15px;
+      font-weight: bold;
+    }
+    .doc-header .sub {
+      font-size: 12px;
+      font-weight: normal;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    .page-content {
+      padding: 20px 28px 60px;
+      max-width: 960px;
+    }
+
+    h2 {
+      font-size: 14px;
+      font-weight: bold;
+      color: #2e7fc9;
+      border-left: 4px solid #2e7fc9;
+      padding-left: 8px;
+      margin: 28px 0 12px;
+    }
+    h3 {
+      font-size: 13px;
+      font-weight: bold;
+      color: #555;
+      margin: 16px 0 6px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 4px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      border: 1px solid #ddd;
+    }
+
+    p { line-height: 1.7; margin-bottom: 8px; font-size: 12px; }
+    ul { padding-left: 20px; margin: 6px 0; }
+    li { font-size: 12px; line-height: 1.7; margin: 2px 0; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px;
+      font-size: 12px;
+    }
+    th {
+      background: #2e7fc9;
+      color: #fff;
+      padding: 7px 10px;
+      text-align: left;
+      font-weight: bold;
+    }
+    td {
+      padding: 6px 10px;
+      border-bottom: 1px solid #e5e5e5;
+      vertical-align: top;
+      line-height: 1.6;
+    }
+    tr:nth-child(even) td { background: #f8f8f8; }
+
+    pre {
+      background: #f4f6f9;
+      border: 1px solid #cdd2db;
+      border-radius: 3px;
+      padding: 12px 16px;
+      overflow-x: auto;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      margin: 8px 0;
+    }
+    code {
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 11px;
+      background: #f0f2f5;
+      padding: 1px 4px;
+      border-radius: 2px;
+    }
+    pre code { background: none; padding: 0; }
+
+    .note {
+      background: #fffde7;
+      border-left: 3px solid #f9a825;
+      padding: 8px 12px;
+      font-size: 12px;
+      line-height: 1.6;
+      margin: 8px 0;
+    }
+    .tip {
+      background: #e8f5e9;
+      border-left: 3px solid #43a047;
+      padding: 8px 12px;
+      font-size: 12px;
+      line-height: 1.6;
+      margin: 8px 0;
+    }
+
+    /* ステップ番号 */
+    .step-list { counter-reset: step; }
+    .step {
+      counter-increment: step;
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .step-head {
+      background: #ecf2fa;
+      border-bottom: 1px solid #d0d8e4;
+      padding: 9px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .step-num {
+      background: #2e7fc9;
+      color: #fff;
+      border-radius: 50%;
+      width: 22px;
+      height: 22px;
+      font-size: 12px;
+      font-weight: bold;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .step-title { font-size: 13px; font-weight: bold; color: #1a3a60; }
+    .step-body { padding: 14px 18px; }
+
+    /* バッジ */
+    .badge {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+    .badge-ui   { background: #e8f4fd; color: #1565c0; border: 1px solid #90caf9; }
+    .badge-db   { background: #fce4ec; color: #b71c1c; border: 1px solid #ef9a9a; }
+    .badge-cli  { background: #f3e5f5; color: #6a1b9a; border: 1px solid #ce93d8; }
+    .badge-csv  { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 700px) { .two-col { grid-template-columns: 1fr; } }
+
+    .expected {
+      background: #f0fff0;
+      border: 1px solid #9ad4a9;
+      border-radius: 3px;
+      padding: 10px 14px;
+      margin: 8px 0;
+    }
+    .expected h3 { color: #27ae60; margin-top: 0; }
+
+    .diff-table th { background: #546e7a; }
+    .diff-highlight td { background: #e8f5e9 !important; font-weight: bold; color: #1b5e20; }
+
+    /* コピーボタン */
+    pre { position: relative; }
+    .copy-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      padding: 2px 8px;
+      font-size: 10px;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      background: #e0e6f0;
+      border: 1px solid #bcc8dc;
+      border-radius: 3px;
+      cursor: pointer;
+      color: #445;
+      opacity: 0.7;
+      transition: opacity 0.1s, background 0.1s;
+    }
+    .copy-btn:hover { opacity: 1; background: #ccd8ec; }
+    .copy-btn.copied { background: #c8f0c8; border-color: #7ac07a; color: #1a5e1a; opacity: 1; }
+
+    /* パラメータフォーム */
+    .param-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #1e3a5f;
+      padding: 9px 28px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .param-bar label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #c8daf0;
+      font-size: 11px;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      white-space: nowrap;
+    }
+    .param-bar input {
+      width: 100px;
+      padding: 3px 6px;
+      border: 1px solid #4a7aaa;
+      border-radius: 3px;
+      font-size: 12px;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      background: #0f2540;
+      color: #7ec8f0;
+    }
+    .param-bar input:focus {
+      outline: none;
+      border-color: #7ec8f0;
+    }
+    .param-bar .param-hint {
+      font-size: 10px;
+      color: #7a9fc0;
+      margin-left: auto;
+    }
+  </style>
+</head>
+<body>
+
+<div class="doc-header">
+  02（休暇みなし時間設定） — 実動作検証手順
+  <div class="sub">日次・週次・月次サマリーへの反映を CSV 打刻インポート + timecop で再現性高く確認する</div>
+</div>
+
+<div class="param-bar">
+  <label>client_id <input id="p-client-id"     type="number" placeholder="50000"></label>
+  <label>employee_id <input id="p-employee-id"   type="number" placeholder="?"></label>
+  <label>work_kind <input id="p-work-kind"     type="number" placeholder="0" value="0"></label>
+  <label>group_id <input id="p-group-id"      type="number" placeholder="?"></label>
+  <label>employee_code <input id="p-employee-code" type="text"   placeholder="E001" style="width:80px"></label>
+  <span class="param-hint">入力するとクエリ・CSV に値が反映されます</span>
+</div>
+
+<div class="page-content">
+
+  <!-- ===== 概要 ===== -->
+  <h2>概要</h2>
+  <div class="card">
+    <p>
+      <strong>目的:</strong> 02 で追加した <code>real_work</code> / <code>deemed_leave_for_over</code> /
+      <code>deemed_leave_for_legal_over</code> が、日次・週次・月次の各テーブルに正しく格納されることを確認する。
+    </p>
+    <p>
+      <strong>主軸:</strong> みなし設定 ON/OFF で <code>deemed_leave_for_over</code> が 480 → 0 に変化すること。
+      これはどの就業ロジックタイプでも確認できる。
+    </p>
+    <p>
+      <strong>補足:</strong> 就業ロジックが <code>day_or_week</code> かつ週基準を適切に設定した場合、
+      <code>over</code> の差分も観測できる（詳細は前提設定・Step 9 を参照）。
+    </p>
+    <p>
+      <strong>ツール:</strong>
+      <span class="badge badge-csv">CSV打刻インポート</span> 再現性ある打刻登録 ／
+      <span class="badge badge-cli">timecop</span> 日付を翌週月曜に固定し全日を「過去日」にして dirty=0 確定させる
+    </p>
+    <div class="note">
+      休暇申請（有給）だけは CSV では登録できない。Step 2 の UI 操作（承認まで）が唯一の手順。
+    </div>
+  </div>
+
+  <!-- ===== 前提設定 ===== -->
+  <h2>前提設定（初回のみ）</h2>
+  <div class="card">
+    <table>
+      <tr><th>項目</th><th>値・内容</th></tr>
+      <tr>
+        <td>対象スタッフ</td>
+        <td>1名。スタッフコード（employee_code）を控えておく</td>
+      </tr>
+      <tr>
+        <td>対象グループ・スタッフ種別</td>
+        <td>1グループ・1種別（設定がそのグループ・種別に紐づく）</td>
+      </tr>
+      <tr>
+        <td>週起算日</td>
+        <td>
+          <code>group_over_night_work.start_week_id</code>（0=日曜 / 1=月曜 … 6=土曜）。<br>
+          <code>weekly_summaries.from_unix_time</code> はこの値に基づく週頭の日付。<br>
+          <small>Step 8 のクエリは <code>group_over_night_work</code> を JOIN して動的に算出するため、事前確認は不要。</small>
+        </td>
+      </tr>
+      <tr>
+        <td>就業ロジック</td>
+        <td>
+          <strong>主軸確認（<code>real_work</code> / <code>deemed_leave_*</code>）はどのロジックタイプでも可。</strong><br>
+          <br>
+          <strong>補足確認（<code>over</code> の差分を観測したい場合）:</strong><br>
+          <code>day_or_week</code>（日または週）に設定し、<code>group_over_night_work.logic_minutes = 1920</code>（週基準 32h）にする。<br>
+          <small>理由: 4日分の所定 (4×480=1920) を閾値にすることで、みなし ON 時のみ
+          <code>over</code> が発生する (1920+480−1920=480) 差分が観測できる。
+          標準 2400（40h）では数学的恒等式によりみなし有無で <code>over</code> が変わらない。</small><br>
+          <small style="color:#c0580a">⚠ <code>weekly_summaries</code> が生成されるのは <code>regular</code> / <code>day_or_week</code> / <code>day_or_week_or_month</code> のみ。それ以外は Step 8 の週次クエリが空になる。</small>
+        </td>
+      </tr>
+      <tr>
+        <td>みなし休暇時間設定</td>
+        <td>有給: 残業時間計算・法定外残業時間計算 → 計算する<br>（基本情報設定 &gt; 就業規則設定 &gt; 休暇みなし時間設定）</td>
+      </tr>
+      <tr>
+        <td>検証期間</td>
+        <td>月〜金 1週間（例: 2026-06-08〜2026-06-12）</td>
+      </tr>
+      <tr>
+        <td>timecop 設定日</td>
+        <td>翌週月曜 <strong>2026-06-15</strong>（全日が過去日 → dirty=0 で確定）</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- ===== 検証シナリオ ===== -->
+  <h2>検証シナリオ</h2>
+  <div class="card">
+    <table>
+      <tr>
+        <th>曜日</th>
+        <th>日付</th>
+        <th>登録内容</th>
+        <th>確認: real_work</th>
+        <th>確認: deemed_leave_for_over</th>
+      </tr>
+      <tr>
+        <td>月</td><td>6/8</td><td>09:00 出勤 / 17:00 退勤（所定 480分、日次残業なし）</td>
+        <td>480分</td><td>0</td>
+      </tr>
+      <tr>
+        <td>火</td><td>6/9</td><td>同上</td>
+        <td>480分</td><td>0</td>
+      </tr>
+      <tr>
+        <td>水</td><td>6/10</td><td>同上</td>
+        <td>480分</td><td>0</td>
+      </tr>
+      <tr>
+        <td>木</td><td>6/11</td><td>同上</td>
+        <td>480分</td><td>0</td>
+      </tr>
+      <tr style="background:#fff8e1">
+        <td>金</td><td>6/12</td><td><strong>有給休暇</strong>（打刻なし）</td>
+        <td>0</td><td><strong>480分</strong></td>
+      </tr>
+    </table>
+
+    <div class="expected">
+      <h3>週次・月次 確認値（みなしあり）</h3>
+      <table>
+        <tr><th>テーブル</th><th>カラム</th><th>算式</th><th>みなし ON</th><th>みなし OFF</th></tr>
+        <tr class="diff-highlight">
+          <td>日次（金）</td><td><code>deemed_leave_for_over</code>（主軸）</td><td>有給 1日分</td><td><strong>480分</strong></td><td><strong>0</strong></td>
+        </tr>
+        <tr>
+          <td>週次・月次</td><td><code>real_work</code></td><td>480 × 4（月〜木）</td><td>1920分</td><td>1920分（変化なし）</td>
+        </tr>
+      </table>
+      <p style="margin-top:6px">
+        <strong>主軸:</strong> 日次の <code>deemed_leave_for_over</code> が みなし ON/OFF で 480 ⇔ 0 と変化すること。<br>
+        週次・月次テーブルには <code>deemed_leave_for_over</code> カラムは存在しないため、週次・月次での直接確認はできない。<br>
+        <code>over</code> はロジックタイプと閾値に依存するため、確認値は一意に定まらない（Step 8 の注を参照）。
+      </p>
+    </div>
+  </div>
+
+  <!-- ===== ステップ ===== -->
+  <h2>検証ステップ</h2>
+
+  <div class="step-list">
+
+    <div class="step">
+      <div class="step-head">
+        <span class="step-num">1</span>
+        <span class="step-title">timecop 起動・日付固定 <span class="badge badge-cli">CLI / ブラウザ</span></span>
+      </div>
+      <div class="step-body">
+        <p>通常起動の代わりに timecop 用プロファイルで起動する。</p>
+        <pre><code>make up-timecop</code></pre>
+        <p>起動後、ブラウザで任意のページに以下のクエリを付けてアクセスする（Cookie に保存され以降のリクエストに適用される）。</p>
+        <pre><code>?timecop_now=2026-06-15T00:00:00</code></pre>
+        <div class="note">
+          Cookie が 30日間保持されるため、以降は何も付けなくてよい。
+          リセットする場合は <code>?timecop_now=</code>（空値）でアクセスすると Cookie が削除される。
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head">
+        <span class="step-num">2</span>
+        <span class="step-title">みなし時間設定を登録 <span class="badge badge-ui">UI操作</span></span>
+      </div>
+      <div class="step-body">
+        <p>
+          <code>/client/deemed-leave-hour-setting</code>（基本情報設定 &gt; 就業規則設定 &gt; 休暇みなし時間設定）を開き、
+          対象グループ・スタッフ種別に対して以下の設定を登録する。
+        </p>
+        <table>
+          <tr><th>休暇タイプ</th><th>残業時間計算（over_time_calculation）</th><th>法定外残業時間計算（legal_over_calculation）</th></tr>
+          <tr><td>有給</td><td>計算する</td><td>計算する</td></tr>
+        </table>
+        <div class="note">
+          みなし時間の実際の分数は休暇時間（有給1日 = 所定労働時間）から決まる。
+          この設定が ON になることで <code>deemed_leave_for_over</code> / <code>deemed_leave_for_legal_over</code> に値が格納される。<br>
+          Step 9 の対比確認でこの設定を削除・無効化するため、登録内容を控えておく。
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head">
+        <span class="step-num">3</span>
+        <span class="step-title">有給申請（金曜分） <span class="badge badge-ui">UI操作</span></span>
+      </div>
+      <div class="step-body">
+        <p>打刻 CSV では休暇申請を登録できないため、UI から実施する。</p>
+        <ul>
+          <li>対象スタッフで 2026-06-12（金）に有給休暇を申請</li>
+          <li><strong>承認まで完了させる</strong>（未承認では deemed_leave が発生しない）</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head">
+        <span class="step-num">4</span>
+        <span class="step-title">CSV 打刻インポート（月〜木） <span class="badge badge-csv">CSV</span></span>
+      </div>
+      <div class="step-body">
+        <p><code>client/adit-import/index</code> から以下の CSV をインポートする。</p>
+        <p>フォーマット: <code>スタッフコード, 打刻日時[, グループ名]</code></p>
+        <pre><code>${employee_code},2026/06/08 09:00
+${employee_code},2026/06/08 17:00
+${employee_code},2026/06/09 09:00
+${employee_code},2026/06/09 17:00
+${employee_code},2026/06/10 09:00
+${employee_code},2026/06/10 17:00
+${employee_code},2026/06/11 09:00
+${employee_code},2026/06/11 17:00</code></pre>
+        <div class="note">
+          <code>E001</code> は実際のスタッフコードに置き換える。
+          グループ指定が必要な場合は 3列目にグループ名を追加する。
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head">
+        <span class="step-num">5</span>
+        <span class="step-title">日次更新トリガー <span class="badge badge-ui">UI操作</span></span>
+      </div>
+      <div class="step-body">
+        <p>
+          対象スタッフの<strong>勤務状況ページ（月次勤務表）</strong>をブラウザで開く。
+          Lazy recalculation が走り、過去日（timecop 基準）は <code>dirty=0</code> で確定する。
+        </p>
+        <div class="tip">
+          <code>daily_summaries.dirty</code> が 0 になっていることを Step 6 の SELECT で確認できる。
+          1 のままであれば更新が走っていないので、ページを再読み込みして再試行する。
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head">
+        <span class="step-num">6</span>
+        <span class="step-title">日次サマリー確認 <span class="badge badge-db">DB</span></span>
+      </div>
+      <div class="step-body">
+        <pre><code>SELECT `day`, `work`, `real_work`,
+       `deemed_leave_for_over`, `deemed_leave_for_legal_over`,
+       `over`, `dirty`
+  FROM `daily_summaries`
+ WHERE `client_id` = ${client_id}
+   AND `employee_id` = ${employee_id}
+   AND `unix_time` BETWEEN UNIX_TIMESTAMP('2026-06-08')
+                       AND UNIX_TIMESTAMP('2026-06-12')
+ ORDER BY `unix_time`;</code></pre>
+
+        <div class="expected">
+          <h3>確認値</h3>
+          <table>
+            <tr>
+              <th>day</th><th>work</th><th>real_work</th>
+              <th>deemed_leave_for_over</th><th>deemed_leave_for_legal_over</th><th>dirty</th>
+            </tr>
+            <tr><td>月〜木 各</td><td>480</td><td>480</td><td>0</td><td>0</td><td>0</td></tr>
+            <tr class="diff-highlight">
+              <td>金（有給）</td><td>0</td><td>0</td><td>480</td><td>480</td><td>0</td>
+            </tr>
+          </table>
+          <ul style="margin-top:8px">
+            <li>月〜木: <code>real_work = work = 480</code>、<code>over = 0</code>（所定時間ちょうど、日次残業なし）</li>
+            <li>金: <code>real_work = 0</code>、みなし分が <code>deemed_leave_*</code> に入っていること</li>
+            <li>全行 <code>dirty = 0</code> で確定していること</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head">
+        <span class="step-num">7</span>
+        <span class="step-title">月次集計トリガー <span class="badge badge-ui">UI操作</span></span>
+      </div>
+      <div class="step-body">
+        <p>
+          対象スタッフの<strong>月次集計ページ（6月分）</strong>をブラウザで開く。
+          <code>Monthly.php</code> が走り <code>monthly_summaries</code> が更新される。
+          <code>WeeklySummarizer::refreshWeeklySummaries()</code> が呼ばれ <code>weekly_summaries</code> も更新されるのは
+          就業ロジックが <code>regular</code> / <code>day_or_week</code> / <code>day_or_week_or_month</code> の場合のみ。
+        </p>
+        <div class="note">
+          グループの就業ロジック (<code>group_over_night_work.logic_type</code>) が <code>day</code> 等の場合、
+          <code>weekly_summaries</code> テーブルは空のままになる。
+          <code>client/over-work</code> で当該グループのロジックを変更してから再試行すること。
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head">
+        <span class="step-num">8</span>
+        <span class="step-title">週次・月次サマリー確認 <span class="badge badge-db">DB</span></span>
+      </div>
+      <div class="step-body">
+        <div class="two-col">
+          <div>
+            <h3>週次</h3>
+            <pre><code>-- 1. 週起算日を変数にセット
+SET @week_start = UNIX_TIMESTAMP(
+  DATE_SUB('2026-06-08', INTERVAL
+    (DAYOFWEEK('2026-06-08') - 1
+     - COALESCE(
+         (SELECT `start_week_id`
+            FROM `group_over_night_work`
+           WHERE `client_id` = ${client_id}
+             AND `group_id`  = ${group_id}
+             AND `work_kind` = ${work_kind}),
+         0) + 7) % 7
+  DAY)
+);
+
+-- 2. 変数を確認
+SELECT @week_start AS week_start_unix,
+       FROM_UNIXTIME(@week_start) AS week_start_dt;
+
+-- 3. 週次データ取得
+SELECT `real_work`, `over`
+  FROM `weekly_summaries`
+ WHERE `client_id`      = ${client_id}
+   AND `employee_id`    = ${employee_id}
+   AND `group_id`       = 0
+   AND `from_unix_time` = @week_start;</code></pre>
+            <div class="note">
+              Monthly.php の両呼び出し箇所（line 518 / 655）はいずれも第5引数 <code>$groupId = 0</code> を固定で渡す。<br>
+              WeeklySummarizer.php line 376 で <code>$data['group_id'] = $groupId</code> と書き込まれるため、<br>
+              このフローで生成される <code>weekly_summaries.group_id</code> は常に <code>0</code>。<br>
+              <code>${group_id}</code> はサブクエリでの <code>start_week_id</code> 取得にのみ使用する。
+            </div>
+          </div>
+          <div>
+            <h3>月次</h3>
+            <pre><code>SELECT `real_work`, `over`
+  FROM `monthly_summaries`
+ WHERE `client_id` = ${client_id}
+   AND `employee_id` = ${employee_id}
+   AND `year` = 2026
+   AND `month` = 6;</code></pre>
+          </div>
+        </div>
+
+        <div class="expected">
+          <h3>確認値（週次・月次とも、みなしあり）</h3>
+          <table>
+            <tr><th>カラム</th><th>算式</th><th>確認値</th></tr>
+            <tr><td><code>real_work</code></td><td>480 × 4（月〜木）</td><td><strong>1920分</strong></td></tr>
+          </table>
+          <ul style="margin-top:8px">
+            <li><code>real_work</code> に金曜分（0）は含まれない</li>
+            <li><code>deemed_leave_for_over</code> カラムは週次・月次テーブルには存在しない。みなし設定の反映は Step 6 の日次で確認する</li>
+          </ul>
+          <div class="note" style="margin-top:8px">
+            <strong><code>over</code> の値はロジックタイプと週基準によって異なる（みなし ON 時）:</strong><br>
+            ・<code>regular</code> 型: 日次残業の合計 = <strong>0</strong>（週次アキュムレータは使われない）<br>
+            ・<code>day_or_week</code> + <code>logic_minutes=1920</code>: (1920+480)−1920 = <strong>480分</strong><br>
+            ・<code>day_or_week</code> + <code>logic_minutes=2400</code>（標準）: (1920+480)−2400 = <strong>0</strong>（over 発生せず）
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head">
+        <span class="step-num">9</span>
+        <span class="step-title">みなし設定なしで対比確認 <span class="badge badge-ui">UI操作</span> <span class="badge badge-db">DB</span></span>
+      </div>
+      <div class="step-body">
+        <p>みなし時間設定を削除（または全 OFF に変更）する。</p>
+        <p>
+          みなし設定変更は <code>DeemedLeaveHourSettingController::recalcSummaries</code> →
+          <code>AditModule::kickupMonthlyDirty</code> → <code>dirty_months</code> テーブルへの挿入
+          という経路を辿る。<code>dirty_months</code> は <code>daily_summaries</code> の再計算を促す。
+        </p>
+        <div class="note">
+          <strong>月次の再計算について:</strong><br>
+          <code>SummaryModule::_updateMonthlySummary</code> は当月（timecop 基準）のレコードを常に <code>dirty=1</code> で書き込む。
+          timecop を検証月と同じ月内（例: 2026-06-15）に設定している場合、<code>monthly_summaries.dirty</code> は常に 1 のままになるため、
+          月次は毎アクセスで再計算される。<strong>手動 dirty 更新は不要。</strong><br>
+          もし timecop を翌月以降（2026-07-01 等）に設定した場合は 6月が「過去月」になり <code>dirty=0</code> で固定されるため、
+          その場合は手動で <code>UPDATE monthly_summaries SET dirty=1</code> が必要になる。
+        </div>
+        <p>Step 5〜8 を再実行する。</p>
+
+        <table class="diff-table">
+          <tr><th></th><th>みなしあり</th><th>みなしなし</th></tr>
+          <tr class="diff-highlight">
+            <td>日次 金: <code>deemed_leave_for_over</code>（主軸）</td>
+            <td><strong>480</strong></td>
+            <td><strong>0</strong></td>
+          </tr>
+          <tr>
+            <td>週次・月次 <code>real_work</code></td>
+            <td>1920</td>
+            <td>1920（変化なし）</td>
+          </tr>
+          <tr>
+            <td>週次・月次 <code>over</code>（ロジックタイプ・閾値依存）</td>
+            <td>ロジックタイプ依存（Step 8 の注を参照）</td>
+            <td>ロジックタイプ依存</td>
+          </tr>
+        </table>
+
+        <div class="tip">
+          <strong>主軸確認:</strong> 日次の <code>deemed_leave_for_over</code> が 480 → 0 に変化していれば、みなし設定が集計に正しく反映されている証拠。<br>
+          週次・月次の <code>over</code> はロジックタイプと閾値に依存するため、差分の有無で合否を判断しない。
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /step-list -->
+
+  <!-- ===== timecop リセット ===== -->
+  <h2>検証後のリセット</h2>
+  <div class="card">
+    <p>以下の URL にアクセスすると Timecop-Now Cookie が削除され、実時刻に戻る。</p>
+    <pre><code>?timecop_now=</code></pre>
+    <p>通常起動（<code>make up</code>）に戻せば、<code>TIMECOP_ENABLED</code> が未設定になり timecop は完全に無効化される。</p>
+  </div>
+
+  <!-- ===== 関連情報 ===== -->
+  <h2>関連ドキュメント</h2>
+  <div class="card">
+    <table>
+      <tr><th>ドキュメント</th><th>内容</th></tr>
+      <tr><td><a href="implementation.html">implementation.html</a></td><td>02 実装仕様（全タスク）</td></tr>
+      <tr><td><a href="dirty-closed-flags.html">dirty-closed-flags.html</a></td><td>dirty / closed フラグ変遷</td></tr>
+    </table>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  var paramIds = ['p-client-id', 'p-employee-id', 'p-work-kind', 'p-group-id', 'p-employee-code'];
+  var paramKeys = ['client_id', 'employee_id', 'work_kind', 'group_id', 'employee_code'];
+
+  // テンプレートを初回に保存
+  document.querySelectorAll('pre code').forEach(function (el) {
+    el.setAttribute('data-tpl', el.textContent);
+  });
+
+  function update() {
+    var vals = {};
+    paramIds.forEach(function (id, i) {
+      var v = document.getElementById(id).value.trim();
+      vals[paramKeys[i]] = v !== '' ? v : '${' + paramKeys[i] + '}';
+    });
+
+    document.querySelectorAll('pre code').forEach(function (el) {
+      var tpl = el.getAttribute('data-tpl');
+      paramKeys.forEach(function (key) {
+        tpl = tpl.split('${' + key + '}').join(vals[key]);
+      });
+      el.textContent = tpl;
+    });
+  }
+
+  // localStorage から復元
+  paramIds.forEach(function (id) {
+    var saved = localStorage.getItem('vp-' + id);
+    if (saved !== null) document.getElementById(id).value = saved;
+  });
+
+  paramIds.forEach(function (id) {
+    document.getElementById(id).addEventListener('input', function () {
+      localStorage.setItem('vp-' + id, this.value);
+      update();
+    });
+  });
+
+  update();
+
+  // コピーボタンを各 pre に追加
+  document.querySelectorAll('pre').forEach(function (pre) {
+    var btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.textContent = 'copy';
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      var raw = code ? code.textContent : pre.textContent;
+      var text = raw.split('\n')
+        .filter(function (line) { return !/^\s*--/.test(line); })
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      navigator.clipboard.writeText(text).then(function () {
+        btn.textContent = 'copied!';
+        btn.classList.add('copied');
+        setTimeout(function () {
+          btn.textContent = 'copy';
+          btn.classList.remove('copied');
+        }, 1500);
+      });
+    });
+    pre.appendChild(btn);
+  });
+})();
+</script>
+
+</body>
+</html>

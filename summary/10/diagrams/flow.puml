@@ -1,0 +1,52 @@
+@startuml flow
+start
+if (前月を含める かつ 締め月度の初日が週の途中?) then (yes)
+  :WS = 当該週（7日間）のDSの計;
+  :WQ = マップから取得（7日）;
+  :WB = max(WS, WQ);
+  :WC = 週初日〜締め月度の前日の (DR + DVLeO − DLeW) の計\n（前月側の日はDBに保存済みの値を使う。WLeW・MLeW は算出せず、出力もしない）;
+  :前日のWX = max(WC − WB, 0)\n（前月側の日ですでに計上された週基準超過時間）;
+else (no)
+endif
+repeat
+:DR・DVLeO・DO・DLeW をDBから取得;
+partition "週次累計ロジック" {
+  if (週初日?（日割り計算では締め月度の初日を含む）) then (yes)
+    :WS = 当該週のDSの計\n（前月を含めるでは7日間。日割り計算で月をまたぐ場合と、締め日基準の月末の端数週では当該締め月度に属する日のみ）;
+    :WQ = マップから取得（1週として扱う日数）;
+    :WB = max(WS, WQ);
+    :WC = DR + DVLeO − DLeW;
+  else (no)
+    :WC = 前日のWC + (DR + DVLeO − DLeW);
+  endif
+  :WX = max(WC − WB, 0);
+  if (週初日?（同上）) then (yes)
+    :WLeW = WX;
+  else (no)
+    :WLeW = 当日のWX − 前日のWX;
+  endif
+}
+partition "月次累計ロジック" {
+  if (締め月度の初日?) then (yes)
+    :MC = DR + DVLeO − DLeW − WLeW;
+  else (no)
+    :MC = 前日のMC + (DR + DVLeO − DLeW − WLeW);
+  endif
+  :MX = max(MC − MQ, 0)（MQ = マップから取得（締め月度の暦日数））;
+  if (締め月度の初日?) then (yes)
+    :MLeW = MX;
+  else (no)
+    :MLeW = 当日のMX − 前日のMX;
+  endif
+}
+partition "残業時間算出" {
+  :LeW = DLeW + WLeW + MLeW;
+  :DLeO = min(LeW, DO);
+  :DLwO = DO − DLeO;
+  :SwLeW = LeW − DLeO;
+  :DLeO・DLwO・SwLeW をDBへ出力;
+}
+repeat while (締め月度内に次の日がある?) is (yes)
+->no;
+stop
+@enduml

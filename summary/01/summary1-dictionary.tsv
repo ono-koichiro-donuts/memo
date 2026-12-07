@@ -1,0 +1,31 @@
+key	path	ja
+ar_quota_short_work	kintai/App/dictionary.yaml	月規定に満たない労働時間
+quota_short_work	modules/client/views/adit-manage-column-visibility/dictionary.yaml	月規定に満たない労働時間
+quota_short_work	modules/client/views/adit-manage/dictionary.yaml	月規定に満たない労働時間
+quota_short_work	modules/client/views/attendance-setting/dictionary.yaml	月規定に満たない労働時間
+quota_short_work	modules/client/views/csv-decimal-cast/dictionary.yaml	月規定に満たない労働時間
+specify_by_calendar_days	modules/client/views/over-work/dictionary.yaml	月の暦日数別に指定する
+monthly_standard_hours	modules/client/views/over-work/dictionary.yaml	月別基準時間
+monthly_standard_hours_setting	modules/client/views/over-work/dictionary.yaml	月別基準時間設定
+monthly_standard_hours_tooltip	modules/client/views/over-work/dictionary.yaml	月別基準時間が個別に設定されない場合の基準値となります
+year_designation	modules/client/views/over-work/dictionary.yaml	年指定
+copy_from_prev_year	modules/client/views/over-work/dictionary.yaml	前年の基準時間をコピー
+copy_from_existing	modules/client/views/over-work/dictionary.yaml	既存設定の基準時間をコピー
+do_copy	modules/client/views/over-work/dictionary.yaml	コピーする
+bulk_operation	modules/client/views/over-work/dictionary.yaml	一括操作
+reset_to_default	modules/client/views/over-work/dictionary.yaml	初期設定に戻す
+year_month	modules/client/views/over-work/dictionary.yaml	年月
+monthly_prescribed_hours	modules/client/views/over-work/dictionary.yaml	月規定時間
+overtime_base_hours	modules/client/views/over-work/dictionary.yaml	法定外労働時間の基準時間
+use_monthly_prescribed_hours	modules/client/views/over-work/dictionary.yaml	月規定時間を利用する
+auto_apply_legal_working_hours_limit	modules/client/views/over-work/dictionary.yaml	法定労働時間の総枠を自動適用する
+legal_working_hours_limit_formula	modules/client/views/over-work/dictionary.yaml	[法定労働時間の総枠＝1週間の法定労働時間（40時間）×清算期間の暦日数÷7日]
+quota_short_work	modules/employee/views/attendance/dictionary.yaml	月規定に満たない労働時間
+
+-----
+
+ja	en	ko	th	es	vi	tw	cn
+年指定	Specified Year	년지정	ระบุปี	Año indicado	Chọn năm	指定年度	指定年度
+コピーする	Copy	복사	คัดลอก	Hacer una copia	sao chép	複製	复制
+一括操作	Batch operation	일괄 조작	ดำเนินการทั้งหมด	Operación masiva	Thao tác hàng loạt	批次操作	批次操作
+年月	year month	년월	เดือนปี	Año/mes	Tháng năm	考勤年月份	考勤年月份

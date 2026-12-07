@@ -1,0 +1,53 @@
+<map id="flow_map" name="flow_map">
+<area shape="rect" id="id1" href="#" title="法定外労働時間（分。総計。DL+WL+MLの合算、= stat_over+DGとも一致）" alt="" coords="210,911,216,925"/>
+<area shape="rect" id="id2" href="#" title="法定外労働時間（分。総計。DL+WL+MLの合算、= stat_over+DGとも一致）" alt="" coords="197,1019,203,1033"/>
+<area shape="rect" id="id3" href="#" title="法定外労働時間（分。総計。DL+WL+MLの合算、= stat_over+DGとも一致）" alt="" coords="145,856,152,871"/>
+<area shape="rect" id="id4" href="#" title="法定内残業（分）" alt="" coords="158,1073,170,1087"/>
+<area shape="rect" id="id5" href="#" title="法定内残業（分）" alt="" coords="158,965,171,979"/>
+<area shape="rect" id="id6" href="#" title="日単位に算出した法定外労働時間（分）" alt="" coords="169,856,184,871"/>
+<area shape="rect" id="id7" href="#" title="日単位に算出した法定外労働時間（分）" alt="" coords="143,222,159,236"/>
+<area shape="rect" id="id8" href="#" title="日単位に算出した法定外労働時間（分）" alt="" coords="347,222,362,236"/>
+<area shape="rect" id="id9" href="#" title="日単位に算出した法定外労働時間（分）" alt="" coords="110,551,125,565"/>
+<area shape="rect" id="id10" href="#" title="日単位に算出した法定外労働時間（分）" alt="" coords="347,551,362,565"/>
+<area shape="rect" id="id11" href="#" title="日単位に算出した法定外労働時間（分）" alt="" coords="182,107,197,122"/>
+<area shape="rect" id="id12" href="#" title="法定外残業（分）" alt="" coords="130,1073,146,1087"/>
+<area shape="rect" id="id13" href="#" title="法定外残業（分）" alt="" coords="220,1019,236,1033"/>
+<area shape="rect" id="id14" href="#" title="法定外残業（分）" alt="" coords="151,911,167,925"/>
+<area shape="rect" id="id15" href="#" title="法定外残業（分）" alt="" coords="223,965,239,979"/>
+<area shape="rect" id="id16" href="#" title="週単位に算出した法定外労働時間（分）" alt="" coords="100,394,117,408"/>
+<area shape="rect" id="id17" href="#" title="週単位に算出した法定外労働時間（分）" alt="" coords="379,551,396,565"/>
+<area shape="rect" id="id18" href="#" title="週単位に算出した法定外労働時間（分）" alt="" coords="202,856,218,871"/>
+<area shape="rect" id="id19" href="#" title="週単位に算出した法定外労働時間（分）" alt="" coords="142,551,159,565"/>
+<area shape="rect" id="id20" href="#" title="週単位に算出した法定外労働時間（分）" alt="" coords="192,394,209,408"/>
+<area shape="rect" id="id21" href="#" title="月単位に算出した法定外労働時間（分）" alt="" coords="235,856,252,871"/>
+<area shape="rect" id="id22" href="#" title="月単位に算出した法定外労働時間（分）" alt="" coords="192,734,209,748"/>
+<area shape="rect" id="id23" href="#" title="月単位に算出した法定外労働時間（分）" alt="" coords="100,734,117,748"/>
+<area shape="rect" id="id24" href="#" title="月の法定労働時間の総枠（分）" alt="" coords="231,646,248,660"/>
+<area shape="rect" id="id25" href="#" title="週基準時間（分）" alt="" coords="230,306,248,320"/>
+<area shape="rect" id="id26" href="#" title="シフト内法定外労働時間（分）" alt="" coords="182,1073,200,1087"/>
+<area shape="rect" id="id27" href="#" title="シフト内法定外労働時間（分）" alt="" coords="162,1019,179,1033"/>
+<area shape="rect" id="id28" href="#" title="週基準超過時間（分）" alt="" coords="262,394,280,408"/>
+<area shape="rect" id="id29" href="#" title="週基準超過時間（分）" alt="" coords="134,394,152,408"/>
+<area shape="rect" id="id30" href="#" title="週基準超過時間（分）" alt="" coords="131,306,149,320"/>
+<area shape="rect" id="id31" href="#" title="週基準超過時間（分）" alt="" coords="333,394,351,408"/>
+<area shape="rect" id="id32" href="#" title="総枠超過時間（分）" alt="" coords="131,646,149,660"/>
+<area shape="rect" id="id33" href="#" title="総枠超過時間（分）" alt="" coords="134,734,152,748"/>
+<area shape="rect" id="id34" href="#" title="総枠超過時間（分）" alt="" coords="333,734,351,748"/>
+<area shape="rect" id="id35" href="#" title="総枠超過時間（分）" alt="" coords="262,734,280,748"/>
+<area shape="rect" id="id36" href="#" title="残業時間（分）" alt="" coords="152,107,170,122"/>
+<area shape="rect" id="id37" href="#" title="残業時間（分）" alt="" coords="188,965,206,979"/>
+<area shape="rect" id="id38" href="#" title="残業時間（分）" alt="" coords="224,911,242,925"/>
+<area shape="rect" id="id39" href="#" title="週累計（分。日毎の法定内労働時間の週累計）" alt="" coords="71,222,90,236"/>
+<area shape="rect" id="id40" href="#" title="週累計（分。日毎の法定内労働時間の週累計）" alt="" coords="195,306,213,320"/>
+<area shape="rect" id="id41" href="#" title="週累計（分。日毎の法定内労働時間の週累計）" alt="" coords="199,222,217,236"/>
+<area shape="rect" id="id42" href="#" title="週累計（分。日毎の法定内労働時間の週累計）" alt="" coords="271,222,289,236"/>
+<area shape="rect" id="id43" href="#" title="月累計（分。日毎の法定内労働時間の月累計－週毎の法定外労働時間の月累計、実装上は1変数）" alt="" coords="195,646,214,660"/>
+<area shape="rect" id="id44" href="#" title="月累計（分。日毎の法定内労働時間の月累計－週毎の法定外労働時間の月累計、実装上は1変数）" alt="" coords="271,551,289,565"/>
+<area shape="rect" id="id45" href="#" title="月累計（分。日毎の法定内労働時間の月累計－週毎の法定外労働時間の月累計、実装上は1変数）" alt="" coords="38,551,56,565"/>
+<area shape="rect" id="id46" href="#" title="月累計（分。日毎の法定内労働時間の月累計－週毎の法定外労働時間の月累計、実装上は1変数）" alt="" coords="199,551,217,565"/>
+<area shape="rect" id="id47" href="#" title="実労働時間（分）" alt="" coords="107,222,126,236"/>
+<area shape="rect" id="id48" href="#" title="実労働時間（分）" alt="" coords="310,551,330,565"/>
+<area shape="rect" id="id49" href="#" title="実労働時間（分）" alt="" coords="120,107,140,122"/>
+<area shape="rect" id="id50" href="#" title="実労働時間（分）" alt="" coords="73,551,93,565"/>
+<area shape="rect" id="id51" href="#" title="実労働時間（分）" alt="" coords="310,222,329,236"/>
+</map>

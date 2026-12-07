@@ -1,0 +1,2330 @@
+diff --git a/application/kintai/App/OverTimeDisplay/Component/EmployeeOverTimeSetting.php b/application/kintai/App/OverTimeDisplay/Component/EmployeeOverTimeSetting.php
+index 6e140a9106..968950f293 100644
+--- a/application/kintai/App/OverTimeDisplay/Component/EmployeeOverTimeSetting.php
++++ b/application/kintai/App/OverTimeDisplay/Component/EmployeeOverTimeSetting.php
+@@ -115,43 +115,53 @@ class App_OverTimeDisplay_Component_EmployeeOverTimeSetting
+                 );
+             case 'outof_shift':
+                 return new App_OverTimeDisplayDailySummary_Component_Calculator_OutOfShiftCalculator(
++                    $this->clientId,
+                     $this->employeeId,
+                     $dailySummaries,
+                     $this,
+-                    $adminFunctionSightSetting
++                    $adminFunctionSightSetting,
++                    $combinationHoliday
+                 );
+             case 'approved':
+                 return new App_OverTimeDisplayDailySummary_Component_Calculator_ApprovedCalculator(
++                    $this->clientId,
+                     $this->employeeId,
+                     $dailySummaries,
+                     $overWorkApplied,
+                     $this,
+-                    $adminFunctionSightSetting
++                    $adminFunctionSightSetting,
++                    $combinationHoliday
+                 );
+             case 'hour':
+                 return new App_OverTimeDisplayDailySummary_Component_Calculator_HourCalculator(
++                    $this->clientId,
+                     $this->employeeId,
+                     $dailySummaries,
+                     $shiftSummaries,
+                     $restAdit,
+                     $autoRestSetting,
+                     $this,
+-                    $adminFunctionSightSetting
++                    $adminFunctionSightSetting,
++                    $combinationHoliday
+                 );
+             case 'month_flex':
+                 return new App_OverTimeDisplayDailySummary_Component_Calculator_MonthFlexCalculator(
++                    $this->clientId,
+                     $this->employeeId,
+                     $dailySummaries,
+                     $shiftSummaries,
+                     $this,
+-                    $adminFunctionSightSetting
++                    $adminFunctionSightSetting,
++                    $combinationHoliday
+                 );
+             // week, month, year, year_flex, variable_flexは日計算は計算しないので、DefaultLogicを利用する
+             default:
+                 return new App_OverTimeDisplayDailySummary_Component_Calculator_DefaultLogicCalculator(
++                    $this->clientId,
+                     $this->employeeId,
+                     $dailySummaries,
+-                    $adminFunctionSightSetting
++                    $adminFunctionSightSetting,
++                    $combinationHoliday
+                 );
+         }
+     }
+diff --git a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/ApprovedCalculator.php b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/ApprovedCalculator.php
+index e65b7d6f35..2f2fb71792 100644
+--- a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/ApprovedCalculator.php
++++ b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/ApprovedCalculator.php
+@@ -10,19 +10,30 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_ApprovedCalculator ex
+     /**
+      * App_OverTimeDisplayDailySummary_Component_ApprovedCalculator constructor
+      *
++     * @param int $clientId
+      * @param int $employeeId
+      * @param App_OverTimeDisplayDailySummary_Component_DailySummaries $dailySummaries
+      * @param App_OverTimeDisplayDailySummary_Component_OverWorkApplied $overWorkApplied
+      * @param App_OverTimeDisplay_Component_EmployeeOverTimeSetting $employeeOverTimeSetting
+      * @param App_OverTimeDisplay_Component_AdminFunctionSightSetting $adminFunctionSightSetting
++     * @param App_OverTimeDisplayDailySummary_Component_CombinationHoliday $combinationHoliday
+      */
+-    public function __construct($employeeId, $dailySummaries, $overWorkApplied, $employeeOverTimeSetting, $adminFunctionSightSetting)
+-    {
++    public function __construct(
++        $clientId,
++        $employeeId,
++        $dailySummaries,
++        $overWorkApplied,
++        $employeeOverTimeSetting,
++        $adminFunctionSightSetting,
++        $combinationHoliday
++    ) {
++        $this->clientId                  = $clientId;
+         $this->employeeId                = $employeeId;
+         $this->dailySummaries            = $dailySummaries;
+         $this->overWorkApplied           = $overWorkApplied;
+         $this->employeeOverTimeSetting   = $employeeOverTimeSetting;
+         $this->adminFunctionSightSetting = $adminFunctionSightSetting;
++        $this->combinationHoliday        = $combinationHoliday;
+     }
+ 
+     /**
+@@ -44,6 +55,8 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_ApprovedCalculator ex
+         $employeeOverWorkApplied = $this->overWorkApplied->getEmployeeAppliedOverWork($this->employeeId, $unixtime);
+         // 労働時間
+         $work = $employeeDailySummary->getWork();
++        // 実労働時間
++        $realWork = $employeeDailySummary->getSubstractVacationTimeWork($this->clientId, $this->adminFunctionSightSetting, $this->combinationHoliday);
+         // 残業時間
+         $over = 0;
+         // 法休を含む残業時間
+@@ -75,6 +88,7 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_ApprovedCalculator ex
+             case 2:
+                 // 法休の労働時間を保存
+                 $overTimeDailySummary['legal_holiday_work'] = $work;
++                $overTimeDailySummary['real_legal_holiday_work'] = $realWork;
+                 $overTimeDailySummary['vacation_legal_holiday_work'] = $vacationWork;
+                 // 「法休を残業としない」がONの時
+                 if ($this->employeeOverTimeSetting->isWithoutLegalHolidayWork()) {
+@@ -86,10 +100,11 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_ApprovedCalculator ex
+                     $over = $employeeOverWorkApplied;
+                 }
+                 // 法休を含む場合は全て残業とする
+-                $legalOver = $work + $vacationWork;
++                $legalOver = $realWork + $vacationWork;
+                 break;
+         }
+         $overTimeDailySummary['holiday_type']                    = $holidayType;
++        $overTimeDailySummary['real_work']                       = $realWork;
+         $overTimeDailySummary['work']                            = $work;
+         $overTimeDailySummary['vacation_work']                   = $vacationWork;
+         $overTimeDailySummary['over']                            = $over;
+diff --git a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DailyOverTimeCalculator.php b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DailyOverTimeCalculator.php
+index b1f3e4346f..a7624d3819 100644
+--- a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DailyOverTimeCalculator.php
++++ b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DailyOverTimeCalculator.php
+@@ -58,9 +58,11 @@ abstract class App_OverTimeDisplayDailySummary_Component_Calculator_DailyOverTim
+     protected $dailySummaryDefault = [
+         'holiday_type' => 0,                    // 休暇タイプ
+         'work' => 0,                            // 勤務時間
++        'real_work' => 0,                       // 実労働時間(週計算・月計算の残業時間の基準)
+         'weekday_work' => 0,                    // 平日の勤務時間
+         'public_holiday_work' => 0,              // 公休の勤務時間
+         'legal_holiday_work' => 0,              // 法休の勤務時間
++        'real_legal_holiday_work' => 0,         // 法休の実労働時間
+         'vacation_work' => 0,                   // 休暇を考慮した場合の勤務時間
+         'vacation_weekday_work' => 0,           // 平日の休暇を考慮した場合の勤務時間
+         'vacation_public_holiday_work' => 0,    // 公休の休暇を考慮した場合の勤務時間
+diff --git a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DayCalculator.php b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DayCalculator.php
+index 5481d25833..4097bb61b1 100644
+--- a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DayCalculator.php
++++ b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DayCalculator.php
+@@ -97,6 +97,7 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_DayCalculator extends
+             case 2:
+                 // 法休の労働時間を保存
+                 $overTimeDailySummary['legal_holiday_work'] = $work;
++                $overTimeDailySummary['real_legal_holiday_work'] = $actualWork;
+                 $overTimeDailySummary['vacation_legal_holiday_work'] = $vacationWork;
+                 // 「法休を全て残業とする」がONの場合
+                 if ($this->employeeOverTimeSetting->isLegalHolidayAllIsOverWork()) {
+@@ -116,10 +117,9 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_DayCalculator extends
+                 break;
+         }
+ 
+-        // TODO: ここでworkをそのままweeklyに渡しているが、このworkは既にvacationTimeが含まれている可能性がある。
+-        // TODO: そのため今後の方針の変更で週計算、月計算でも残業計算に加味するしないオプションを考慮する場合は$actualWorkもweeklyに渡すものに加えてあげる必要がある。
+-        // TODO: https://jobcan123.backlog.com/view/JOBCAN_KINTAI_REQUEST-27
++        // workは「労働時間計算」の設定により休暇時間を含むため、週計算・月計算の残業時間の基準には実労働時間(real_work)を使う
+         $overTimeDailySummary['holiday_type']                    = $holidayType;
++        $overTimeDailySummary['real_work']                       = $actualWork;
+         $overTimeDailySummary['work']                            = $work;
+         $overTimeDailySummary['vacation_work']                   = $vacationWork;
+         $overTimeDailySummary['over']                            = $over;
+diff --git a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DefaultLogicCalculator.php b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DefaultLogicCalculator.php
+index 306c2c49a5..5c6e382568 100644
+--- a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DefaultLogicCalculator.php
++++ b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DefaultLogicCalculator.php
+@@ -10,15 +10,24 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_DefaultLogicCalculato
+     /**
+      * App_OverTimeDisplayDailySummary_Component_DefaultLogicCalculator constructor
+      *
++     * @param int $clientId
+      * @param int $employeeId
+      * @param App_OverTimeDisplayDailySummary_Component_DailySummaries $dailySummaries
+      * @param App_OverTimeDisplay_Component_AdminFunctionSightSetting $adminFunctionSightSetting
++     * @param App_OverTimeDisplayDailySummary_Component_CombinationHoliday $combinationHoliday
+      */
+-    public function __construct($employeeId, $dailySummaries, $adminFunctionSightSetting)
+-    {
++    public function __construct(
++        $clientId,
++        $employeeId,
++        $dailySummaries,
++        $adminFunctionSightSetting,
++        $combinationHoliday
++    ) {
++        $this->clientId                  = $clientId;
+         $this->employeeId                = $employeeId;
+         $this->dailySummaries            = $dailySummaries;
+         $this->adminFunctionSightSetting = $adminFunctionSightSetting;
++        $this->combinationHoliday        = $combinationHoliday;
+     }
+ 
+     /**
+@@ -40,6 +49,8 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_DefaultLogicCalculato
+         // 休暇を残業に考慮する時の労働時間
+         // 労働時間
+         $work = $employeeDailySummary->getWork();
++        // 実労働時間
++        $realWork = $employeeDailySummary->getSubstractVacationTimeWork($this->clientId, $this->adminFunctionSightSetting, $this->combinationHoliday);
+         // 休暇を残業に考慮する時の労働時間
+         $vacationWork = $employeeDailySummary->getVacationWork($this->adminFunctionSightSetting);
+         // 休暇タイプ取得
+@@ -64,10 +75,12 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_DefaultLogicCalculato
+             case 2:
+                 // 法休の労働時間を保存
+                 $overTimeDailySummary['legal_holiday_work'] = $work;
++                $overTimeDailySummary['real_legal_holiday_work'] = $realWork;
+                 $overTimeDailySummary['vacation_legal_holiday_work'] = $vacationWork;
+                 break;
+         }
+         $overTimeDailySummary['holiday_type']                    = $holidayType;
++        $overTimeDailySummary['real_work']                       = $realWork;
+         $overTimeDailySummary['work']                            = $work;
+         $overTimeDailySummary['vacation_work']                   = $vacationWork;
+         return $overTimeDailySummary;
+diff --git a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/HourCalculator.php b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/HourCalculator.php
+index 5ef00bd767..b79b96f065 100644
+--- a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/HourCalculator.php
++++ b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/HourCalculator.php
+@@ -8,6 +8,7 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_HourCalculator extend
+     /**
+      * App_OverTimeDisplayDailySummary_Component_HourCalculator constructor
+      *
++     * @param int $clientId
+      * @param int $employeeId
+      * @param App_OverTimeDisplayDailySummary_Component_DailySummaries  $dailySummaries
+      * @param App_OverTimeDisplay_Component_ShiftSummary                $shiftSummaries
+@@ -15,16 +16,20 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_HourCalculator extend
+      * @param App_OverTimeDisplayDailySummary_Component_AutoRestSetting $autoRestSetting
+      * @param App_OverTimeDisplay_Component_EmployeeOverTimeSetting     $employeeOverTimeSetting
+      * @param App_OverTimeDisplay_Component_AdminFunctionSightSetting   $adminFunctionSightSetting
++     * @param App_OverTimeDisplayDailySummary_Component_CombinationHoliday $combinationHoliday
+      */
+     public function __construct(
++        $clientId,
+         $employeeId,
+         $dailySummaries,
+         $shiftSummaries,
+         $restAdit,
+         $autoRestSetting,
+         $employeeOverTimeSetting,
+-        $adminFunctionSightSetting
++        $adminFunctionSightSetting,
++        $combinationHoliday
+     ) {
++        $this->clientId                  = $clientId;
+         $this->employeeId                = $employeeId;
+         $this->dailySummaries            = $dailySummaries;
+         $this->shiftSummaries            = $shiftSummaries;
+@@ -32,6 +37,7 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_HourCalculator extend
+         $this->autoRestSetting           = $autoRestSetting;
+         $this->employeeOverTimeSetting   = $employeeOverTimeSetting;
+         $this->adminFunctionSightSetting = $adminFunctionSightSetting;
++        $this->combinationHoliday        = $combinationHoliday;
+     }
+ 
+     /**
+@@ -69,6 +75,8 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_HourCalculator extend
+         $logicMinutes = $this->employeeOverTimeSetting->getDayLogicMinutes($employeeDailySummary->getUnixTime(), $employeeShiftWork);
+         // 労働時間
+         $work = $employeeDailySummary->getWork();
++        // 実労働時間
++        $realWork = $employeeDailySummary->getSubstractVacationTimeWork($this->clientId, $this->adminFunctionSightSetting, $this->combinationHoliday);
+         // 残業時間
+         $over = 0;
+         // 法休を含む残業時間
+@@ -117,6 +125,7 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_HourCalculator extend
+             case 2:
+                 // 法休の労働時間を保存
+                 $overTimeDailySummary['legal_holiday_work'] = $work;
++                $overTimeDailySummary['real_legal_holiday_work'] = $realWork;
+                 $overTimeDailySummary['vacation_legal_holiday_work'] = $vacationWork;
+                 // 「法休を全て残業とする」がONの場合
+                 if ($this->employeeOverTimeSetting->isLegalHolidayAllIsOverWork()) {
+@@ -141,6 +150,7 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_HourCalculator extend
+                 break;
+         }
+         $overTimeDailySummary['holiday_type']                    = $holidayType;
++        $overTimeDailySummary['real_work']                       = $realWork;
+         $overTimeDailySummary['work']                            = $work;
+         $overTimeDailySummary['vacation_work']                   = $vacationWork;
+         $overTimeDailySummary['over']                            = $over;
+diff --git a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/MonthFlexCalculator.php b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/MonthFlexCalculator.php
+index 96370cc2c1..a7b2fd36c8 100644
+--- a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/MonthFlexCalculator.php
++++ b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/MonthFlexCalculator.php
+@@ -10,19 +10,30 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_MonthFlexCalculator e
+     /**
+      * App_OverTimeDisplayDailySummary_Component_MonthFlexCalculator constructor
+      *
++     * @param int $clientId
+      * @param int $employeeId
+      * @param App_OverTimeDisplayDailySummary_Component_DailySummaries $dailySummaries
+      * @param App_OverTimeDisplay_Component_ShiftSummary               $shiftSummaries
+      * @param App_OverTimeDisplay_Component_EmployeeOverTimeSetting    $employeeOverTimeSetting
+      * @param App_OverTimeDisplay_Component_AdminFunctionSightSetting  $adminFunctionSightSetting
++     * @param App_OverTimeDisplayDailySummary_Component_CombinationHoliday $combinationHoliday
+      */
+-    public function __construct($employeeId, $dailySummaries, $shiftSummaries, $employeeOverTimeSetting, $adminFunctionSightSetting)
+-    {
++    public function __construct(
++        $clientId,
++        $employeeId,
++        $dailySummaries,
++        $shiftSummaries,
++        $employeeOverTimeSetting,
++        $adminFunctionSightSetting,
++        $combinationHoliday
++    ) {
++        $this->clientId                  = $clientId;
+         $this->employeeId                = $employeeId;
+         $this->dailySummaries            = $dailySummaries;
+         $this->shiftSummaries            = $shiftSummaries;
+         $this->employeeOverTimeSetting   = $employeeOverTimeSetting;
+         $this->adminFunctionSightSetting = $adminFunctionSightSetting;
++        $this->combinationHoliday        = $combinationHoliday;
+     }
+ 
+     /**
+@@ -47,6 +58,8 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_MonthFlexCalculator e
+         $agreedHours = $this->employeeOverTimeSetting->getDayAgreedHours((int) $employeeShiftWork);
+         // 労働時間
+         $work = $employeeDailySummary->getWork();
++        // 実労働時間
++        $realWork = $employeeDailySummary->getSubstractVacationTimeWork($this->clientId, $this->adminFunctionSightSetting, $this->combinationHoliday);
+         // 過不足時間(フレックスの場合は所定労働時間との過不足を求めるため。)
+         $over = 0;
+         // 法休を含む残業時間
+@@ -85,12 +98,14 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_MonthFlexCalculator e
+             case 2:
+                 // 法休の労働時間を保存
+                 $overTimeDailySummary['legal_holiday_work'] = $work;
++                $overTimeDailySummary['real_legal_holiday_work'] = $realWork;
+                 $overTimeDailySummary['vacation_legal_holiday_work'] = $vacationWork;
+                 // 法休の時も設定によらず、超過とする
+                 $over = $work + $vacationWork;
+                 break;
+         }
+         $overTimeDailySummary['holiday_type']                    = $holidayType;
++        $overTimeDailySummary['real_work']                       = $realWork;
+         $overTimeDailySummary['work']                            = $work;
+         $overTimeDailySummary['vacation_work']                   = $vacationWork;
+         $overTimeDailySummary['over']                            = $over;
+diff --git a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/OutOfShiftCalculator.php b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/OutOfShiftCalculator.php
+index baf1e9ffe7..3d71081d7a 100644
+--- a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/OutOfShiftCalculator.php
++++ b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/OutOfShiftCalculator.php
+@@ -10,17 +10,27 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_OutOfShiftCalculator
+     /**
+      * App_OverTimeDisplayDailySummary_Component_OutOfShiftCalculator constructor
+      *
++     * @param int $clientId
+      * @param int $employeeId
+      * @param App_OverTimeDisplayDailySummary_Component_DailySummaries $dailySummaries
+      * @param App_OverTimeDisplay_Component_EmployeeOverTimeSetting $employeeOverTimeSetting
+      * @param App_OverTimeDisplay_Component_AdminFunctionSightSetting $adminFunctionSightSetting
++     * @param App_OverTimeDisplayDailySummary_Component_CombinationHoliday $combinationHoliday
+      */
+-    public function __construct($employeeId, $dailySummaries, $employeeOverTimeSetting, $adminFunctionSightSetting)
+-    {
++    public function __construct(
++        $clientId,
++        $employeeId,
++        $dailySummaries,
++        $employeeOverTimeSetting,
++        $adminFunctionSightSetting,
++        $combinationHoliday
++    ) {
++        $this->clientId                  = $clientId;
+         $this->employeeId                = $employeeId;
+         $this->dailySummaries            = $dailySummaries;
+         $this->employeeOverTimeSetting   = $employeeOverTimeSetting;
+         $this->adminFunctionSightSetting = $adminFunctionSightSetting;
++        $this->combinationHoliday        = $combinationHoliday;
+     }
+ 
+     /**
+@@ -41,6 +51,8 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_OutOfShiftCalculator
+         }
+         // 労働時間
+         $work = $employeeDailySummary->getWork();
++        // 実労働時間
++        $realWork = $employeeDailySummary->getSubstractVacationTimeWork($this->clientId, $this->adminFunctionSightSetting, $this->combinationHoliday);
+         // 残業時間
+         $over = 0;
+         // 法休を含む残業時間
+@@ -72,6 +84,7 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_OutOfShiftCalculator
+             case 2:
+                 // 法休の労働時間を保存
+                 $overTimeDailySummary['legal_holiday_work'] = $work;
++                $overTimeDailySummary['real_legal_holiday_work'] = $realWork;
+                 $overTimeDailySummary['vacation_legal_holiday_work'] = $vacationWork;
+                 // 「法休を残業としない」がONの時
+                 if ($this->employeeOverTimeSetting->isWithoutLegalHolidayWork()) {
+@@ -83,10 +96,11 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_OutOfShiftCalculator
+                     $over = $employeeDailySummary->getShiftOver();
+                 }
+                 // 法休を含む場合は全て残業とする
+-                $legalOver = $work + $vacationWork;
++                $legalOver = $realWork + $vacationWork;
+                 break;
+         }
+         $overTimeDailySummary['holiday_type']                    = $holidayType;
++        $overTimeDailySummary['real_work']                       = $realWork;
+         $overTimeDailySummary['work']                            = $work;
+         $overTimeDailySummary['vacation_work']                   = $vacationWork;
+         $overTimeDailySummary['over']                            = $over;
+diff --git a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/RegularCalculator.php b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/RegularCalculator.php
+index bed118897d..b42edf6ff5 100644
+--- a/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/RegularCalculator.php
++++ b/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/RegularCalculator.php
+@@ -79,6 +79,7 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_RegularCalculator ext
+             case 2:
+                 // 法休の労働時間を保存
+                 $overTimeDailySummary['legal_holiday_work'] = $work;
++                $overTimeDailySummary['real_legal_holiday_work'] = $actualWork;
+                 $overTimeDailySummary['vacation_legal_holiday_work'] = $vacationWork;
+                 // 法休を含む場合は全て残業とする
+                 $legalOver = $actualWork + $vacationWorkForDaily;
+@@ -86,6 +87,7 @@ class App_OverTimeDisplayDailySummary_Component_Calculator_RegularCalculator ext
+         }
+ 
+         $overTimeDailySummary['holiday_type']                    = $holidayType;
++        $overTimeDailySummary['real_work']                       = $actualWork;
+         $overTimeDailySummary['work']                            = $work;
+         $overTimeDailySummary['vacation_work']                   = $vacationWork;
+         $overTimeDailySummary['over']                            = $over;
+diff --git a/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthCalculator.php b/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthCalculator.php
+index d71fc8b615..9b81207dd7 100644
+--- a/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthCalculator.php
++++ b/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthCalculator.php
+@@ -27,8 +27,8 @@ class App_OverTimeDisplayMonthlySummary_Component_Calculator_MonthCalculator ext
+         $overTimeMonthlySummary = $this->convertToMonthlySummaryFromWeeklySummary($overTimeWeeklySummaryForYearMonth);
+         $logicMinutes = $this->employeeOverTimeSetting->getMonthLogicMinutes($overTimeMonthlySummary['days']);
+         // 残業考慮する労働時間
+-        $work             = $overTimeMonthlySummary['work'] + $overTimeMonthlySummary['vacation_work'];
+-        $legalWork        = $overTimeMonthlySummary['legal_holiday_work'] + $overTimeMonthlySummary['vacation_legal_holiday_work'];
++        $work             = $overTimeMonthlySummary['real_work'] + $overTimeMonthlySummary['vacation_work'];
++        $legalWork        = $overTimeMonthlySummary['real_legal_holiday_work'] + $overTimeMonthlySummary['vacation_legal_holiday_work'];
+         $workWithoutLegal = $work - $legalWork;
+ 
+         // 月残業時間
+diff --git a/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthFlexCalculator.php b/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthFlexCalculator.php
+index 2757c4a44b..02501a242b 100644
+--- a/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthFlexCalculator.php
++++ b/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthFlexCalculator.php
+@@ -47,8 +47,8 @@ class App_OverTimeDisplayMonthlySummary_Component_Calculator_MonthFlexCalculator
+         $monthLogicMinutes = $fixWorkDays * $logicMinutes;
+ 
+         // 残業考慮する労働時間
+-        $work             = $overTimeMonthlySummary['work'] + $overTimeMonthlySummary['vacation_work'];
+-        $legalWork        = $overTimeMonthlySummary['legal_holiday_work'] + $overTimeMonthlySummary['vacation_legal_holiday_work'];
++        $work             = $overTimeMonthlySummary['real_work'] + $overTimeMonthlySummary['vacation_work'];
++        $legalWork        = $overTimeMonthlySummary['real_legal_holiday_work'] + $overTimeMonthlySummary['vacation_legal_holiday_work'];
+         $workWithoutLegal = $work - $legalWork;
+ 
+         // 月の残業時間
+diff --git a/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthlyOverTimeCalculator.php b/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthlyOverTimeCalculator.php
+index 9643175c66..a9728453cb 100644
+--- a/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthlyOverTimeCalculator.php
++++ b/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthlyOverTimeCalculator.php
+@@ -42,10 +42,12 @@ abstract class App_OverTimeDisplayMonthlySummary_Component_Calculator_MonthlyOve
+      */
+     private $monthlySummaryDefault = [
+         'work' => 0,                                // 月集計勤務時間
++        'real_work' => 0,                           // 月集計実労働時間(残業時間の基準)
+         'work_up_to_yesterday' => 0,                // 昨日までの月集計勤務時間
+         'weekday_work' => 0,                        // 平日の月集計勤務時間
+         'public_holiday_work' => 0,                  // 公休の月集計勤務時間
+         'legal_holiday_work' => 0,                  // 法休の月集計勤務時間
++        'real_legal_holiday_work' => 0,             // 法休の月集計実労働時間
+         'vacation_work' => 0,                       // 休暇を考慮した場合の月集計勤務時間
+         'vacation_work_up_to_yesterday' => 0,       // 昨日までの休暇を考慮した場合の月集計勤務時間
+         'vacation_weekday_work' => 0,               // 平日の休暇を考慮した場合の月集計勤務時間
+@@ -80,10 +82,12 @@ abstract class App_OverTimeDisplayMonthlySummary_Component_Calculator_MonthlyOve
+         foreach ($employeeOverTimeWeeklySummariesForYearMonth as $overTimeWeeklySummary) {
+             // 週の計算結果を月単位に集計していく
+             $overTimeMonthlySummary['work']                            += $overTimeWeeklySummary['work'];
++            $overTimeMonthlySummary['real_work']                       += $overTimeWeeklySummary['real_work'];
+             $overTimeMonthlySummary['work_up_to_yesterday']            += $overTimeWeeklySummary['work_up_to_yesterday'];
+             $overTimeMonthlySummary['weekday_work']                    += $overTimeWeeklySummary['weekday_work'];
+             $overTimeMonthlySummary['public_holiday_work']             += $overTimeWeeklySummary['public_holiday_work'];
+             $overTimeMonthlySummary['legal_holiday_work']              += $overTimeWeeklySummary['legal_holiday_work'];
++            $overTimeMonthlySummary['real_legal_holiday_work']         += $overTimeWeeklySummary['real_legal_holiday_work'];
+             $overTimeMonthlySummary['vacation_work']                   += $overTimeWeeklySummary['vacation_work'];
+             $overTimeMonthlySummary['vacation_work_up_to_yesterday']   += $overTimeWeeklySummary['vacation_work_up_to_yesterday'];
+             $overTimeMonthlySummary['vacation_weekday_work']           += $overTimeWeeklySummary['vacation_weekday_work'];
+diff --git a/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/VariableFlexCalculator.php b/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/VariableFlexCalculator.php
+index 98423436ca..424f374d80 100644
+--- a/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/VariableFlexCalculator.php
++++ b/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/VariableFlexCalculator.php
+@@ -34,8 +34,8 @@ class App_OverTimeDisplayMonthlySummary_Component_Calculator_VariableFlexCalcula
+         $monthlyWorkDays = $this->fixedWorkDays->getFixedWorkDays($this->employeeId, $this->yearMonth);
+         $logicMinutes = $this->employeeOverTimeSetting->getMonthLogicMinutes($overTimeMonthlySummary['days'], $this->yearMonth, $monthlyWorkDays);
+         // 残業考慮する労働時間
+-        $work             = $overTimeMonthlySummary['work'] + $overTimeMonthlySummary['vacation_work'];
+-        $legalWork        = $overTimeMonthlySummary['legal_holiday_work'] + $overTimeMonthlySummary['vacation_legal_holiday_work'];
++        $work             = $overTimeMonthlySummary['real_work'] + $overTimeMonthlySummary['vacation_work'];
++        $legalWork        = $overTimeMonthlySummary['real_legal_holiday_work'] + $overTimeMonthlySummary['vacation_legal_holiday_work'];
+         $workWithoutLegal = $work - $legalWork;
+ 
+         // 月残業時間
+diff --git a/application/kintai/App/OverTimeDisplayWeeklySummary/Insert.php b/application/kintai/App/OverTimeDisplayWeeklySummary/Insert.php
+index 9ba2d61454..63adbaddce 100644
+--- a/application/kintai/App/OverTimeDisplayWeeklySummary/Insert.php
++++ b/application/kintai/App/OverTimeDisplayWeeklySummary/Insert.php
+@@ -23,10 +23,12 @@ class App_OverTimeDisplayWeeklySummary_Insert
+      */
+     public $weeklySummaryDefault = [
+         'work' => 0,                            // 週集計勤務時間
++        'real_work' => 0,                       // 週集計実労働時間(残業時間の基準)
+         'work_up_to_yesterday' => 0,            // 昨日までの週集計勤務時間
+         'weekday_work' => 0,                    // 平日の週集計勤務時間
+         'public_holiday_work' => 0,              // 公休の週集計勤務時間
+         'legal_holiday_work' => 0,              // 法休の週集計勤務時間
++        'real_legal_holiday_work' => 0,         // 法休の週集計実労働時間
+         'vacation_work' => 0,                   // 休暇を考慮した場合の週集計勤務時間
+         'vacation_work_up_to_yesterday' => 0,   // 昨日までの休暇を考慮した場合の週集計勤務時間
+         'vacation_weekday_work' => 0,           // 平日の休暇を考慮した場合の週集計勤務時間
+@@ -114,9 +116,11 @@ class App_OverTimeDisplayWeeklySummary_Insert
+                 // 日の計算結果を週単位に集計していく
+                 $overTimeDailySummary                               = $employeeOverTimeDailySummaries[$unixtime];
+                 $overTimeSummary['work']                            += $overTimeDailySummary['work'];
++                $overTimeSummary['real_work']                       += $overTimeDailySummary['real_work'];
+                 $overTimeSummary['weekday_work']                    += $overTimeDailySummary['weekday_work'];
+                 $overTimeSummary['public_holiday_work']             += $overTimeDailySummary['public_holiday_work'];
+                 $overTimeSummary['legal_holiday_work']              += $overTimeDailySummary['legal_holiday_work'];
++                $overTimeSummary['real_legal_holiday_work']         += $overTimeDailySummary['real_legal_holiday_work'];
+                 $overTimeSummary['vacation_work']                   += $overTimeDailySummary['vacation_work'];
+                 $overTimeSummary['vacation_weekday_work']           += $overTimeDailySummary['vacation_weekday_work'];
+                 $overTimeSummary['vacation_public_holiday_work']    += $overTimeDailySummary['vacation_public_holiday_work'];
+@@ -231,8 +235,8 @@ class App_OverTimeDisplayWeeklySummary_Insert
+                 $lastLogicMinutes = $lastEmployeeOverTimeSetting->getWeekLogicMinutes($unixtime, $employeeShiftSummaries);
+                 $lastLogicMinutes = (int) ceil($lastOverTimeSummary['days'] * $lastLogicMinutes / 7);
+ 
+-                $lastWork      = $lastOverTimeSummary['work'] + $lastOverTimeSummary['vacation_work'];
+-                $lastLegalWork = $lastOverTimeSummary['legal_holiday_work'] + $lastOverTimeSummary['vacation_legal_holiday_work'];
++                $lastWork      = $lastOverTimeSummary['real_work'] + $lastOverTimeSummary['vacation_work'];
++                $lastLegalWork = $lastOverTimeSummary['real_legal_holiday_work'] + $lastOverTimeSummary['vacation_legal_holiday_work'];
+                 $lastWorkWithoutLegal = $lastWork - $lastLegalWork;
+ 
+                 // 残業時間
+@@ -309,10 +313,12 @@ class App_OverTimeDisplayWeeklySummary_Insert
+             case 'week':
+                 // 跨ぎ前のデータと合成
+                 $overTimeSummary['work']                          += $lastOverTimeSummary['work'];
++                $overTimeSummary['real_work']                     += $lastOverTimeSummary['real_work'];
+                 $overTimeSummary['work_up_to_yesterday']          += $lastOverTimeSummary['work_up_to_yesterday'];
+                 $overTimeSummary['weekday_work']                  += $lastOverTimeSummary['weekday_work'];
+                 $overTimeSummary['public_holiday_work']           += $lastOverTimeSummary['public_holiday_work'];
+                 $overTimeSummary['legal_holiday_work']            += $lastOverTimeSummary['legal_holiday_work'];
++                $overTimeSummary['real_legal_holiday_work']       += $lastOverTimeSummary['real_legal_holiday_work'];
+                 $overTimeSummary['vacation_work']                 += $lastOverTimeSummary['vacation_work'];
+                 $overTimeSummary['vacation_work_up_to_yesterday'] += $lastOverTimeSummary['vacation_work_up_to_yesterday'];
+                 $overTimeSummary['vacation_weekday_work']         += $lastOverTimeSummary['vacation_weekday_work'];
+@@ -320,8 +326,8 @@ class App_OverTimeDisplayWeeklySummary_Insert
+                 $overTimeSummary['vacation_legal_holiday_work']   += $lastOverTimeSummary['vacation_legal_holiday_work'];
+                 $overTimeSummary['days']                          += isset($lastOverTimeSummary['days']) ? $lastOverTimeSummary['days'] : 0;
+ 
+-                $work      = $overTimeSummary['work'] + $overTimeSummary['vacation_work'];
+-                $legalWork = $overTimeSummary['legal_holiday_work'] + $overTimeSummary['vacation_legal_holiday_work'];
++                $work      = $overTimeSummary['real_work'] + $overTimeSummary['vacation_work'];
++                $legalWork = $overTimeSummary['real_legal_holiday_work'] + $overTimeSummary['vacation_legal_holiday_work'];
+                 $workWithoutLegal = $work - $legalWork;
+ 
+                 // 残業時間
+@@ -342,13 +348,13 @@ class App_OverTimeDisplayWeeklySummary_Insert
+             case 'day_or_week_or_month':
+                 // 週の残業計算を行う
+                 // 跨ぎ前の日計算の結果の合計を週計算から引いたものを残業とする。
+-                $work = $overTimeSummary['work'] +
++                $work = $overTimeSummary['real_work'] +
+                     $overTimeSummary['vacation_work'] +
+-                    $lastOverTimeSummary['work'] +
++                    $lastOverTimeSummary['real_work'] +
+                     $lastOverTimeSummary['vacation_work'];
+-                $legalWork = $overTimeSummary['legal_holiday_work'] +
++                $legalWork = $overTimeSummary['real_legal_holiday_work'] +
+                     $overTimeSummary['vacation_legal_holiday_work'] +
+-                    $lastOverTimeSummary['legal_holiday_work'] +
++                    $lastOverTimeSummary['real_legal_holiday_work'] +
+                     $lastOverTimeSummary['vacation_legal_holiday_work'];
+                 $workWithoutLegal = $work - $legalWork;
+                 // 残業時間
+diff --git a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/ApprovedCalculatorTest.php b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/ApprovedCalculatorTest.php
+index 7a485aabf6..3395266016 100644
+--- a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/ApprovedCalculatorTest.php
++++ b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/ApprovedCalculatorTest.php
+@@ -104,9 +104,11 @@ class ApprovedCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -149,9 +151,11 @@ class ApprovedCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 480,
+                     'vacation_public_holiday_work'  => 0,
+@@ -194,9 +198,11 @@ class ApprovedCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -239,9 +245,11 @@ class ApprovedCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 480,
+@@ -284,9 +292,11 @@ class ApprovedCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -329,9 +339,11 @@ class ApprovedCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -374,9 +386,11 @@ class ApprovedCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+diff --git a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DayCalculatorTest.php b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DayCalculatorTest.php
+index b1240f2f45..6c3f5b7170 100644
+--- a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DayCalculatorTest.php
++++ b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DayCalculatorTest.php
+@@ -104,9 +104,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -150,9 +152,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 480,
+                     'vacation_public_holiday_work'  => 0,
+@@ -196,9 +200,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 1200,
++                    'real_work'  => 720,
+                     'weekday_work'  => 1200,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -242,9 +248,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 1200,
++                    'real_work'  => 720,
+                     'weekday_work'  => 1200,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -287,9 +295,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -332,9 +342,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 480,
+@@ -377,9 +389,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 1200,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 1200,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -422,9 +436,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 1200,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 1200,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -467,9 +483,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 480,
+@@ -512,9 +530,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -557,9 +577,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -602,9 +624,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 1200,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 1200,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -647,9 +671,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 1200,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 1200,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -692,9 +718,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -737,9 +765,11 @@ class DayCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+diff --git a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DefaultLogicCalculatorTest.php b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DefaultLogicCalculatorTest.php
+index 1f7a20bbb3..d2d8ff89b0 100644
+--- a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DefaultLogicCalculatorTest.php
++++ b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/DefaultLogicCalculatorTest.php
+@@ -101,9 +101,11 @@ class DefaultLogicCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -144,9 +146,11 @@ class DefaultLogicCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 480,
+                     'vacation_public_holiday_work'  => 0,
+@@ -187,9 +191,11 @@ class DefaultLogicCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -230,9 +236,11 @@ class DefaultLogicCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 480,
+@@ -273,9 +281,11 @@ class DefaultLogicCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -316,9 +326,11 @@ class DefaultLogicCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+diff --git a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/HourCalculatorTest.php b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/HourCalculatorTest.php
+index 5cd59e7b87..112c569436 100644
+--- a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/HourCalculatorTest.php
++++ b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/HourCalculatorTest.php
+@@ -101,9 +101,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -146,9 +148,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -191,9 +195,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -236,9 +242,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -281,9 +289,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -326,9 +336,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -371,9 +383,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -416,9 +430,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -461,9 +477,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -509,9 +527,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 620,
++                    'real_work'  => 620,
+                     'weekday_work'  => 620,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -567,9 +587,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 660,
++                    'real_work'  => 660,
+                     'weekday_work'  => 660,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -628,9 +650,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 620,
++                    'real_work'  => 620,
+                     'weekday_work'  => 620,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -689,9 +713,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 610,
++                    'real_work'  => 610,
+                     'weekday_work'  => 610,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -737,9 +763,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 600,
++                    'real_work'  => 600,
+                     'weekday_work'  => 600,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -795,9 +823,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 640,
++                    'real_work'  => 640,
+                     'weekday_work'  => 640,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -840,9 +870,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 660,
++                    'real_work'  => 660,
+                     'weekday_work'  => 660,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -898,9 +930,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 650,
++                    'real_work'  => 650,
+                     'weekday_work'  => 650,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -952,9 +986,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 660,
++                    'real_work'  => 660,
+                     'weekday_work'  => 660,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -1000,9 +1036,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 660,
++                    'real_work'  => 660,
+                     'weekday_work'  => 660,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -1054,9 +1092,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 660,
++                    'real_work'  => 660,
+                     'weekday_work'  => 660,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -1108,9 +1148,11 @@ class HourCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 660,
++                    'real_work'  => 660,
+                     'weekday_work'  => 660,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+diff --git a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/MonthFlexCalculatorTest.php b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/MonthFlexCalculatorTest.php
+index 47cb5fdadd..0fa4507eb6 100644
+--- a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/MonthFlexCalculatorTest.php
++++ b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/MonthFlexCalculatorTest.php
+@@ -103,9 +103,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 300,
++                    'real_work'  => 300,
+                     'weekday_work'  => 300,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -150,9 +152,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 300,
++                    'real_work'  => 300,
+                     'weekday_work'  => 300,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -197,9 +201,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -244,9 +250,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 480,
+                     'vacation_public_holiday_work'  => 0,
+@@ -291,9 +299,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -338,9 +348,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 480,
+@@ -385,9 +397,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -432,9 +446,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -479,9 +495,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 0,
++                    'real_work'  => 0,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -526,9 +544,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -573,9 +593,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 480,
+                     'vacation_public_holiday_work'  => 0,
+@@ -620,9 +642,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -667,9 +691,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 480,
+@@ -714,9 +740,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -761,9 +789,11 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+diff --git a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/OutOfShiftCalculatorTest.php b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/OutOfShiftCalculatorTest.php
+index cc9331aa50..88707f3d57 100644
+--- a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/OutOfShiftCalculatorTest.php
++++ b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/OutOfShiftCalculatorTest.php
+@@ -100,9 +100,11 @@ class OutOfShiftCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -143,9 +145,11 @@ class OutOfShiftCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 480,
+                     'vacation_public_holiday_work'  => 0,
+@@ -186,9 +190,11 @@ class OutOfShiftCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -229,9 +235,11 @@ class OutOfShiftCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 480,
+@@ -272,9 +280,11 @@ class OutOfShiftCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -315,9 +325,11 @@ class OutOfShiftCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -358,9 +370,11 @@ class OutOfShiftCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+diff --git a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/RegularCalculatorTest.php b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/RegularCalculatorTest.php
+index 03bb7189ba..2208297620 100644
+--- a/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/RegularCalculatorTest.php
++++ b/tests/application/kintai/App/OverTimeDisplayDailySummary/Component/Calculator/RegularCalculatorTest.php
+@@ -103,9 +103,11 @@ class RegularCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -147,9 +149,11 @@ class RegularCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 0,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 720,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 480,
+                     'vacation_public_holiday_work'  => 0,
+@@ -191,9 +195,11 @@ class RegularCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -237,9 +243,11 @@ class RegularCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 1,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 720,
+                     'legal_holiday_work'  => 0,
++                    'real_legal_holiday_work'  => 0,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 480,
+@@ -283,9 +291,11 @@ class RegularCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -329,9 +339,11 @@ class RegularCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -375,9 +387,11 @@ class RegularCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 1200,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 1200,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -421,9 +435,11 @@ class RegularCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 1200,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 1200,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 0,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+@@ -467,9 +483,11 @@ class RegularCalculatorTest extends BaseTestCase
+                 [
+                     'holiday_type'  => 2,
+                     'work'  => 720,
++                    'real_work'  => 720,
+                     'weekday_work'  => 0,
+                     'public_holiday_work'  => 0,
+                     'legal_holiday_work'  => 720,
++                    'real_legal_holiday_work'  => 720,
+                     'vacation_work'  => 480,
+                     'vacation_weekday_work'  => 0,
+                     'vacation_public_holiday_work'  => 0,
+diff --git a/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/DefaultLogicCalculatorTest.php b/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/DefaultLogicCalculatorTest.php
+index 4af266865f..479b7e19ff 100644
+--- a/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/DefaultLogicCalculatorTest.php
++++ b/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/DefaultLogicCalculatorTest.php
+@@ -39,10 +39,12 @@ class DefaultLogicCalculatorTest extends BaseTestCase
+                 // overTimeMonthlySummary
+                 [
+                     'work' => 11340,
++                    'real_work' => 11340,
+                     'work_up_to_yesterday' => 11340,
+                     'weekday_work' => 11340,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -58,10 +60,12 @@ class DefaultLogicCalculatorTest extends BaseTestCase
+                 // expected
+                 [
+                     'work' => 11340,
++                    'real_work' => 11340,
+                     'work_up_to_yesterday' => 11340,
+                     'weekday_work' => 11340,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+diff --git a/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthCalculatorTest.php b/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthCalculatorTest.php
+index 69ca5c9e9c..643bec6b76 100644
+--- a/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthCalculatorTest.php
++++ b/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthCalculatorTest.php
+@@ -59,10 +59,12 @@ class MonthCalculatorTest extends BaseTestCase
+                 // overTimeMonthlySummary
+                 [
+                     'work' => 11340,
++                    'real_work' => 11340,
+                     'work_up_to_yesterday' => 11340,
+                     'weekday_work' => 11340,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -88,10 +90,12 @@ class MonthCalculatorTest extends BaseTestCase
+                 // expected
+                 [
+                     'work' => 11340,
++                    'real_work' => 11340,
+                     'work_up_to_yesterday' => 11340,
+                     'weekday_work' => 11340,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -111,10 +115,12 @@ class MonthCalculatorTest extends BaseTestCase
+                 // overTimeMonthlySummary
+                 [
+                     'work' => 11340,
++                    'real_work' => 11340,
+                     'work_up_to_yesterday' => 11340,
+                     'weekday_work' => 8340,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 3000,
++                    'real_legal_holiday_work' => 3000,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -140,10 +146,12 @@ class MonthCalculatorTest extends BaseTestCase
+                 // expected
+                 [
+                     'work' => 11340,
++                    'real_work' => 11340,
+                     'work_up_to_yesterday' => 11340,
+                     'weekday_work' => 8340,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 3000,
++                    'real_legal_holiday_work' => 3000,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -163,10 +171,12 @@ class MonthCalculatorTest extends BaseTestCase
+                 // overTimeMonthlySummary
+                 [
+                     'work' => 11340,
++                    'real_work' => 11340,
+                     'work_up_to_yesterday' => 11340,
+                     'weekday_work' => 8340,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 3000,
++                    'real_legal_holiday_work' => 3000,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -192,10 +202,12 @@ class MonthCalculatorTest extends BaseTestCase
+                 // expected
+                 [
+                     'work' => 11340,
++                    'real_work' => 11340,
+                     'work_up_to_yesterday' => 11340,
+                     'weekday_work' => 8340,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 3000,
++                    'real_legal_holiday_work' => 3000,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -214,10 +226,12 @@ class MonthCalculatorTest extends BaseTestCase
+                 // overTimeMonthlySummary
+                 [
+                     'work' => 11340,
++                    'real_work' => 11340,
+                     'work_up_to_yesterday' => 11340,
+                     'weekday_work' => 11340,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -243,10 +257,12 @@ class MonthCalculatorTest extends BaseTestCase
+                 // expected
+                 [
+                     'work' => 11340,
++                    'real_work' => 11340,
+                     'work_up_to_yesterday' => 11340,
+                     'weekday_work' => 11340,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -265,10 +281,12 @@ class MonthCalculatorTest extends BaseTestCase
+                 // overTimeMonthlySummary
+                 [
+                     'work' => 11340,
++                    'real_work' => 11340,
+                     'work_up_to_yesterday' => 11340,
+                     'weekday_work' => 11340,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -294,10 +312,12 @@ class MonthCalculatorTest extends BaseTestCase
+                 // expected
+                 [
+                     'work' => 11340,
++                    'real_work' => 11340,
+                     'work_up_to_yesterday' => 11340,
+                     'weekday_work' => 11340,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+diff --git a/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthFlexCalculatorTest.php b/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthFlexCalculatorTest.php
+index dbf0504580..42224c4e90 100644
+--- a/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthFlexCalculatorTest.php
++++ b/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/MonthFlexCalculatorTest.php
+@@ -91,10 +91,12 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 // overTimeMonthlySummary
+                 [
+                     'work' => 3240,
++                    'real_work' => 3240,
+                     'work_up_to_yesterday' => 3240,
+                     'weekday_work' => 3240,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -126,10 +128,12 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 // expected
+                 [
+                     'work' => 3240,
++                    'real_work' => 3240,
+                     'work_up_to_yesterday' => 3240,
+                     'weekday_work' => 3240,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -162,10 +166,12 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 // overTimeMonthlySummary
+                 [
+                     'work' => 3240,
++                    'real_work' => 3240,
+                     'work_up_to_yesterday' => 3240,
+                     'weekday_work' => 3240,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 600,
+                     'vacation_work_up_to_yesterday' => 600,
+                     'vacation_weekday_work' => 0,
+@@ -198,10 +204,12 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 // expected
+                 [
+                     'work' => 3240,
++                    'real_work' => 3240,
+                     'work_up_to_yesterday' => 3240,
+                     'weekday_work' => 3240,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 600,
+                     'vacation_work_up_to_yesterday' => 600,
+                     'vacation_weekday_work' => 0,
+@@ -235,10 +243,12 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 // overTimeMonthlySummary
+                 [
+                     'work' => 300,
++                    'real_work' => 300,
+                     'work_up_to_yesterday' => 300,
+                     'weekday_work' => 300,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+@@ -283,10 +293,12 @@ class MonthFlexCalculatorTest extends BaseTestCase
+                 // expected
+                 [
+                     'work' => 300,
++                    'real_work' => 300,
+                     'work_up_to_yesterday' => 300,
+                     'weekday_work' => 300,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_work_up_to_yesterday' => 0,
+                     'vacation_weekday_work' => 0,
+diff --git a/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/VariableFlexCalculatorTest.php b/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/VariableFlexCalculatorTest.php
+index 5277592a24..b2f7d79cd6 100644
+--- a/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/VariableFlexCalculatorTest.php
++++ b/tests/application/kintai/App/OverTimeDisplayMonthlySummary/Component/Calculator/VariableFlexCalculatorTest.php
+@@ -76,10 +76,12 @@ class VariableFlexCalculatorTest extends BaseTestCase
+         );
+         $actual = $mock->calcMonthlyOverTimeSummary([[
+             'work' => 9000,
++            'real_work' => 9000,
+             'work_up_to_yesterday' => 9000,
+             'weekday_work' => 9000,
+             'public_holiday_work' => 0,
+             'legal_holiday_work' => 0,
++            'real_legal_holiday_work' => 0,
+             'vacation_work' => 0,
+             'vacation_work_up_to_yesterday' => 0,
+             'vacation_weekday_work' => 0,
+@@ -95,10 +97,12 @@ class VariableFlexCalculatorTest extends BaseTestCase
+ 
+         self::assertSame([
+             'work' => 9000,
++            'real_work' => 9000,
+             'work_up_to_yesterday' => 9000,
+             'weekday_work' => 9000,
+             'public_holiday_work' => 0,
+             'legal_holiday_work' => 0,
++            'real_legal_holiday_work' => 0,
+             'vacation_work' => 0,
+             'vacation_work_up_to_yesterday' => 0,
+             'vacation_weekday_work' => 0,
+diff --git a/tests/application/kintai/App/OverTimeDisplayWeeklySummary/InsertTest.php b/tests/application/kintai/App/OverTimeDisplayWeeklySummary/InsertTest.php
+index 031e2361ff..fed2eb43d6 100644
+--- a/tests/application/kintai/App/OverTimeDisplayWeeklySummary/InsertTest.php
++++ b/tests/application/kintai/App/OverTimeDisplayWeeklySummary/InsertTest.php
+@@ -24,10 +24,12 @@ class InsertTest extends BaseTestCase
+      */
+     public $defaultCount = [
+         'work' => 0,                            // 週集計勤務時間
++        'real_work' => 0,
+         'work_up_to_yesterday' => 0,            // 昨日までの週集計勤務時間
+         'weekday_work' => 0,                    // 平日の週集計勤務時間
+         'public_holiday_work'=> 0,              // 公休の週集計勤務時間
+         'legal_holiday_work' => 0,              // 法休の週集計勤務時間
++        'real_legal_holiday_work' => 0,
+         'vacation_work' => 0,                   // 休暇を考慮した場合の週集計勤務時間
+         'vacation_work_up_to_yesterday' => 0,   // 昨日までの休暇を考慮した場合の週集計勤務時間
+         'vacation_weekday_work' => 0,           // 平日の休暇を考慮した場合の週集計勤務時間
+@@ -80,9 +82,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 12, 13, 2020),
+                     'work' => 2700,
++                    'real_work' => 2700,
+                     'weekday_work' => 2700,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -110,9 +114,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 12, 13, 2020),
+                         'work' => 2700,
++                        'real_work' => 2700,
+                         'weekday_work' => 2700,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -142,9 +148,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                     'work' => 540,
++                    'real_work' => 540,
+                     'weekday_work' => 540,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -172,9 +180,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                         'work' => 540,
++                        'real_work' => 540,
+                         'weekday_work' => 540,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -204,9 +214,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                     'work' => 2160,
++                    'real_work' => 2160,
+                     'weekday_work' => 2160,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -229,9 +241,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                     'work' => 540,
++                    'real_work' => 540,
+                     'weekday_work' => 540,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -255,9 +269,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                         'work' => 2160,
++                        'real_work' => 2160,
+                         'weekday_work' => 2160,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -286,9 +302,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 12, 13, 2020),
+                     'work' => 2400,
++                    'real_work' => 2400,
+                     'weekday_work' => 2100,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 300,
++                    'real_legal_holiday_work' => 300,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -316,9 +334,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 12, 13, 2020),
+                         'work' => 2400,
++                        'real_work' => 2400,
+                         'weekday_work' => 2100,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 300,
++                        'real_legal_holiday_work' => 300,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -348,9 +368,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                     'work' => 540,
++                    'real_work' => 540,
+                     'weekday_work' => 540,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -393,9 +415,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                     'work' => 2160,
++                    'real_work' => 2160,
+                     'weekday_work' => 2160,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -418,9 +442,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                     'work' => 540,
++                    'real_work' => 540,
+                     'weekday_work' => 540,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -444,9 +470,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                         'work' => 2700,
++                        'real_work' => 2700,
+                         'weekday_work' => 2700,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -475,9 +503,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 12, 13, 2020),
+                     'work' => 2700,
++                    'real_work' => 2700,
+                     'weekday_work' => 2700,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -507,9 +537,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 12, 13, 2020),
+                         'work' => 2700,
++                        'real_work' => 2700,
+                         'weekday_work' => 2700,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -538,9 +570,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 12, 13, 2020),
+                     'work' => 2700,
++                    'real_work' => 2700,
+                     'weekday_work' => 2700,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -570,9 +604,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 12, 13, 2020),
+                         'work' => 2700,
++                        'real_work' => 2700,
+                         'weekday_work' => 2700,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -602,9 +638,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                     'work' => 540,
++                    'real_work' => 540,
+                     'weekday_work' => 540,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -634,9 +672,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                         'work' => 540,
++                        'real_work' => 540,
+                         'weekday_work' => 540,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -665,9 +705,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                     'work' => 2160,
++                    'real_work' => 2160,
+                     'weekday_work' => 2160,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -692,9 +734,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                     'work' => 480,
++                    'real_work' => 480,
+                     'weekday_work' => 480,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -720,9 +764,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                         'work' => 2160,
++                        'real_work' => 2160,
+                         'weekday_work' => 2160,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -751,9 +797,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                     'work' => 2160,
++                    'real_work' => 2160,
+                     'weekday_work' => 2160,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -776,9 +824,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                     'work' => 540,
++                    'real_work' => 540,
+                     'weekday_work' => 540,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -802,9 +852,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                         'work' => 2160,
++                        'real_work' => 2160,
+                         'weekday_work' => 2160,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -833,9 +885,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                     'work' => 2160,
++                    'real_work' => 2160,
+                     'weekday_work' => 2160,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -858,9 +912,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                     'work' => 540,
++                    'real_work' => 540,
+                     'weekday_work' => 540,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -884,9 +940,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                         'work' => 540,
++                        'real_work' => 540,
+                         'weekday_work' => 540,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -900,9 +958,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                         'work' => 2160,
++                        'real_work' => 2160,
+                         'weekday_work' => 2160,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -932,9 +992,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                     'work' => 2160,
++                    'real_work' => 2160,
+                     'weekday_work' => 2160,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -959,9 +1021,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                     'work' => 540,
++                    'real_work' => 540,
+                     'weekday_work' => 540,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -986,9 +1050,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                         'work' => 2160,
++                        'real_work' => 2160,
+                         'weekday_work' => 2160,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -1018,9 +1084,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                     'work' => 2160,
++                    'real_work' => 2160,
+                     'weekday_work' => 2160,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -1045,9 +1113,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                     'work' => 540,
++                    'real_work' => 540,
+                     'weekday_work' => 540,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -1072,9 +1142,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 11, 30, 2020),
+                         'work' => 540,
++                        'real_work' => 540,
+                         'weekday_work' => 540,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -1088,9 +1160,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 12, 6, 2020),
+                         'work' => 2160,
++                        'real_work' => 2160,
+                         'weekday_work' => 2160,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
+@@ -1119,9 +1193,11 @@ class InsertTest extends BaseTestCase
+                 [
+                     'unix_time' => mktime(0, 0, 0, 12, 13, 2020),
+                     'work' => 2700,
++                    'real_work' => 2700,
+                     'weekday_work' => 2700,
+                     'public_holiday_work' => 0,
+                     'legal_holiday_work' => 0,
++                    'real_legal_holiday_work' => 0,
+                     'vacation_work' => 0,
+                     'vacation_weekday_work' => 0,
+                     'vacation_public_holiday_work' => 0,
+@@ -1149,9 +1225,11 @@ class InsertTest extends BaseTestCase
+                     [
+                         'unix_time' => mktime(0, 0, 0, 12, 13, 2020),
+                         'work' => 2700,
++                        'real_work' => 2700,
+                         'weekday_work' => 2700,
+                         'public_holiday_work' => 0,
+                         'legal_holiday_work' => 0,
++                        'real_legal_holiday_work' => 0,
+                         'vacation_work' => 0,
+                         'vacation_weekday_work' => 0,
+                         'vacation_public_holiday_work' => 0,
