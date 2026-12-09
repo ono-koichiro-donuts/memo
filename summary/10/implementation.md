@@ -136,7 +136,7 @@
     |---|---|---|---|
     | `variable_month_over_threshold_minutes` | int | 0 | 日の残業基準時間（分）<br>シフト時間と当該分数の大きい方を超える労働時間を残業時間とする |
     | `variable_month_week_start_by_closing` | boolean | false | 週の起算日の決定方法（true: 締日基準、false: 起算曜日） |
-    | `variable_month_crossing_week_type` | enum('none', 'include_previous_month', 'prorate') | 'none' | 月をまたぐ週の扱い（none: 指定なし、include_previous_month: 前月を含める、prorate: 日割り計算） |
+    | `variable_month_crossing_week_type` | enum('include_previous_month', 'prorate') | NULL | 月をまたぐ週の扱い（include_previous_month: 前月を含める、prorate: 日割り計算）<br>logic_typeがvariable_month以外の場合はNULLとする |
 - 対象は以下2テーブル
     | テーブル | 備考 |
     |---|---|
@@ -198,17 +198,15 @@
 - ① ② ③ ④ ともtableは共通(group_over_night_work/group_over_night_work_history)
 - ② の値は分単位で保存する（デフォルト0分）
 - ③ がoffの場合は起算曜日を週の起算日とする（デフォルトoff）
-- ④ はチェックボックスとする（ラベルは「月をまたぐ週は日割りで計算する」（仮）、デフォルトは未チェック）。計算方法は「[月をまたぐ週の扱い](#4-2-crossing-week)」を参照
-    - 未チェック: 前月を含める（値: `include_previous_month`）。ツールチップで、未チェックの場合は「前月を含める」扱いになる旨を示す（文言は未決定）
-    - チェック: 日割り計算（値: `prorate`）
+- ④ の選択肢と値は以下のとおり。計算方法は「[月をまたぐ週の扱い](#4-2-crossing-week)」を参照
+    - 「月度をまたいで1週間として計算する」: 値は`include_previous_month`（デフォルト）
+    - 「月度ごとに日割りで計算する」: 値は`prorate`
 - ③ により週の起算日を締日基準にした場合、月をまたぐ週の扱いは日割り計算一択になるため、④ には以下の制約を与える
-    - ③ がonである場合は④ もonであること（offに変更させないためdisableする）
-    - ③ がoffである場合には④ は自由に選択できること（enableする）
-- ④ の値の送信
-    - 値は、全logic_type共通の位置に置くhidden要素（初期値 `none`）で必ず送信する。④ のチェックボックス自体は送信しない（nameを持たない）
-    - logic_typeがvariable_monthの場合は、submit時に④ のチェックボックスの状態（disableされている場合を含む）に応じて、hidden要素の値を`prorate`または`include_previous_month`にする
-    - 保存処理は、送信値が`include_previous_month`・`prorate`の場合はその値を、それ以外（未送信・想定外の値）は`none`を保存する
-- ④ の追加はスクリーンショットに未反映
+    - ③ がonの場合は、④ を「月度ごとに日割りで計算する」に強制的に選択し、「月度をまたいで1週間として計算する」のみdisableする
+    - ③ がoffの場合は、disableを解除する
+- ④ の値の保存時の解釈
+    - 「変形労働（1か月単位）」のUIを正しく用いる場合は `prorate` または `include_previous_month` が送信されるが、イレギュラー操作により異なる値が送信された場合は `include_previous_month` と見做す
+    - 「変形労働（1か月単位）」以外についてはNULLとする
 
 ### 3-2. スタッフ詳細画面::設定情報タブ(`client/edit-employee?employee_id=N`)
 
@@ -218,7 +216,9 @@
 - `variable_flex`のケースを参考に、以下を`$logicMsg`として組み立てる
     - 日の残業基準時間（`variable_month_over_threshold_minutes`が0か否かで文言を出し分け）
     - 週の起算日（`variable_month_week_start_by_closing`がtrueの場合は「締日基準」、それ以外は「起算曜日」と表示）
-    - 月をまたぐ週の扱い（`variable_month_crossing_week_type`が`prorate`の場合は「日割り計算」、それ以外は「前月を含める」と表示）
+    - 月をまたぐ週の扱い（`variable_month_crossing_week_type`に応じて以下を表示）
+        - `include_previous_month`: 「月をまたぐ週は月度をまたいで1週間として計算する」
+        - `prorate`: 「月をまたぐ週は月度ごとに日割りで計算する」
     - みなし残業（`is_deemed`がyesの場合のみ表示。既存パターン踏襲）
     - 法定休日は残業計算しない（`without_legalholiday_work`がyesの場合のみ表示。既存パターン踏襲）
 
